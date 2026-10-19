@@ -1,0 +1,305 @@
+@page "/equalizer"
+@inject MainViewModel VM
+@implements IDisposable
+
+<div class="p-3">
+    <!-- Header -->
+    <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Ecualizador DSP</h2>
+                <span style="background: var(--app-accent-container); color: var(--app-accent-text); font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 8px;">10 BANDAS</span>
+            </div>
+
+            <!-- EQ Enable Switch -->
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 13px; font-weight: 600; color: var(--app-text-secondary);">EQ Activo</span>
+                <input type="checkbox" style="width: 20px; height: 20px; accent-color: var(--app-accent); cursor: pointer;"
+                       checked="@VM.EqVM.IsEnabled"
+                       @onchange="(e) => VM.EqVM.IsEnabled = (bool)(e.Value ?? false)" />
+            </div>
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <div style="font-size: 12px; color: var(--app-text-subtle);">
+                Ajuste paramétrico de alta fidelidad Android AudioFx / DSP
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <button class="kaki-btn-chip" @onclick="PromptSaveProfile">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+                    <span>Guardar Perfil</span>
+                </button>
+
+                <button class="kaki-btn-chip" @onclick="ResetEq">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                    <span>0 dB</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Presets Bar -->
+    <div style="background: var(--app-card-bg); border: 1px solid var(--app-border); border-radius: 16px; padding: 12px; margin-bottom: 16px;">
+        <div style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle); margin-bottom: 8px;">PERFILES DE ECUALIZACIÓN</div>
+        <div class="kaki-carousel" style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch;">
+            @foreach (var preset in VM.EqVM.Presets)
+            {
+                bool isSelected = VM.EqVM.SelectedPreset?.Name == preset.Name;
+                <div style="display: flex; align-items: center; gap: 4px; background: @(isSelected ? "var(--app-accent-container)" : "var(--app-surface-elevated)"); color: @(isSelected ? "var(--app-accent-text)" : "var(--app-text-primary)"); border: 1px solid @(isSelected ? "var(--app-accent)" : "var(--app-border)"); border-radius: 14px; padding: 6px 12px; cursor: pointer; white-space: nowrap; font-size: 12px; font-weight: 600;"
+                     @onclick="() => SelectPreset(preset)">
+                    <span>@preset.Name</span>
+                    @if (preset.IsCustom)
+                    {
+                        <button style="background: transparent; border: none; padding: 0; color: var(--app-danger); cursor: pointer;"
+                                @onclick:stopPropagation="true"
+                                @onclick="() => DeletePresetAsync(preset)">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Hardware DSP Studio Rack -->
+    <div style="background: var(--app-card-bg); border: 1px solid var(--app-border); border-radius: 20px; padding: 16px; margin-bottom: 16px;">
+        <!-- Real-time DSP Response Curve (SVG) -->
+        <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--app-text-muted); margin-bottom: 4px;">
+            <span>+15 dB</span>
+            <span style="color: var(--app-accent); font-weight: 700;">Curva de Respuesta de Frecuencia</span>
+            <span>+15 dB</span>
+        </div>
+
+        <div style="width: 100%; height: 90px; background: #0E0E16; border: 1px solid rgba(187,134,252,0.2); border-radius: 12px; overflow: hidden; margin-bottom: 20px;">
+            <svg viewBox="0 0 500 100" preserveAspectRatio="none" style="width: 100%; height: 100%;">
+                <!-- Grid lines -->
+                <line x1="0" y1="25" x2="500" y2="25" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                <line x1="0" y1="50" x2="500" y2="50" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="4,4" />
+                <line x1="0" y1="75" x2="500" y2="75" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                <!-- Dynamic Frequency Spline Path -->
+                <path d="@GetEqCurveSvgPath()" fill="url(#eqGlowGradient)" stroke="var(--app-accent)" stroke-width="2.5" />
+                <defs>
+                    <linearGradient id="eqGlowGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="var(--app-accent)" stop-opacity="0.4" />
+                        <stop offset="100%" stop-color="var(--app-accent)" stop-opacity="0.0" />
+                    </linearGradient>
+                </defs>
+            </svg>
+        </div>
+
+        <!-- Sliders Container: Horizontal Scroll for Mobile Touch -->
+        <div class="kaki-carousel" style="display: flex; gap: 8px; overflow-x: auto; padding: 6px 4px 12px 4px; -webkit-overflow-scrolling: touch; align-items: stretch;">
+            <!-- Preamp Gain -->
+            <div class="eq-band-col" style="min-width: 64px; border-color: rgba(3, 218, 198, 0.2);">
+                <span class="eq-preamp-label">PREAMP</span>
+                <span class="eq-band-value" style="color: var(--app-secondary); background: rgba(3, 218, 198, 0.12); border-color: rgba(3, 218, 198, 0.25);">@VM.EqVM.PreampGainFormatted</span>
+                <div style="position: relative; display: flex; flex-direction: column; align-items: center; margin: 4px 0;">
+                    <div class="eq-zero-line"></div>
+                    <input type="range" class="eq-slider-vertical" min="-15" max="15" step="0.5"
+                           value="@VM.EqVM.PreampGain"
+                           @oninput="(e) => OnPreampChange(e)" />
+                </div>
+                <span class="eq-band-label" style="color: var(--app-secondary);">Gain</span>
+            </div>
+
+            <!-- Divider -->
+            <div style="width: 1px; background: rgba(255,255,255,0.08); margin: 6px 2px; align-self: stretch;"></div>
+
+            <!-- 10 Bands -->
+            @foreach (var band in VM.EqVM.Bands)
+            {
+                <div class="eq-band-col">
+                    <span class="eq-band-value">@band.GainFormatted</span>
+                    <div style="position: relative; display: flex; flex-direction: column; align-items: center; margin: 4px 0;">
+                        <div class="eq-zero-line"></div>
+                        <input type="range" class="eq-slider-vertical" min="-15" max="15" step="0.5"
+                               value="@band.Gain"
+                               @oninput="(e) => OnBandChange(band, e)" />
+                    </div>
+                    <span class="eq-band-label">@band.Label</span>
+                </div>
+            }
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--app-text-muted); margin-top: 4px; padding: 0 4px;">
+            <span>-15 dB</span>
+            <span>Respuesta de Frecuencia (Sub-grave → Agudo)</span>
+            <span>-15 dB</span>
+        </div>
+    </div>
+
+    <!-- Quick Tone Enhancements Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 24px;">
+        <div class="kaki-card" style="padding: 12px; cursor: pointer;" @onclick="EnhanceBass">
+            <div style="font-size: 12px; font-weight: 700; color: var(--app-accent);">Refuerzo Bajos</div>
+            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+6 dB en 32Hz-125Hz</div>
+        </div>
+
+        <div class="kaki-card" style="padding: 12px; cursor: pointer;" @onclick="EnhanceVocal">
+            <div style="font-size: 12px; font-weight: 700; color: var(--app-secondary);">Claridad Vocal</div>
+            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+4 dB en 1kHz-4kHz</div>
+        </div>
+
+        <div class="kaki-card" style="padding: 12px; cursor: pointer;" @onclick="EnhanceTreble">
+            <div style="font-size: 12px; font-weight: 700; color: #FFB74D;">Brillo & Aire</div>
+            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+5 dB en 8kHz-16kHz</div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal to Save Custom EQ Profile -->
+@if (_isSaveProfileOpen)
+{
+    <div class="kaki-modal-backdrop" @onclick="() => _isSaveProfileOpen = false">
+        <div class="kaki-modal-sheet" @onclick:stopPropagation="true" style="border-radius: 20px; max-width: 400px; margin: auto;">
+            <div class="kaki-modal-header">
+                <h3>Guardar Perfil de EQ</h3>
+                <button class="kaki-icon-btn" @onclick="() => _isSaveProfileOpen = false">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <label style="font-size: 12px; color: var(--app-text-subtle); display: block; margin-bottom: 6px;">Nombre del Perfil:</label>
+                <input class="kaki-input" type="text" @bind="_newProfileName" placeholder="Mi perfil personalizado" />
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button class="kaki-btn-secondary" @onclick="() => _isSaveProfileOpen = false">Cancelar</button>
+                <button class="kaki-btn-primary" @onclick="SaveProfileConfirmAsync">Guardar</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isSaveProfileOpen = false;
+    private string _newProfileName = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        VM.EqVM.PropertyChanged += OnEqVmPropertyChanged;
+    }
+
+    private void OnEqVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void SelectPreset(EqualizerPreset preset)
+    {
+        VM.EqVM.SelectedPreset = preset;
+    }
+
+    private async Task DeletePresetAsync(EqualizerPreset preset)
+    {
+        await VM.EqVM.DeletePresetAsync(preset);
+    }
+
+    private void ResetEq()
+    {
+        VM.EqVM.ResetCommand.Execute(null);
+    }
+
+    private void PromptSaveProfile()
+    {
+        _newProfileName = string.Empty;
+        _isSaveProfileOpen = true;
+    }
+
+    private async Task SaveProfileConfirmAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_newProfileName))
+        {
+            await VM.EqVM.SaveCurrentProfileAsync(_newProfileName.Trim());
+            _isSaveProfileOpen = false;
+        }
+    }
+
+    private void OnPreampChange(ChangeEventArgs e)
+    {
+        if (float.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out float val))
+        {
+            VM.EqVM.PreampGain = val;
+        }
+    }
+
+    private void OnBandChange(EqualizerBand band, ChangeEventArgs e)
+    {
+        if (float.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out float val))
+        {
+            band.Gain = val;
+            StateHasChanged();
+        }
+    }
+
+    private void EnhanceBass()
+    {
+        if (VM.EqVM.Bands.Count >= 3)
+        {
+            VM.EqVM.Bands[0].Gain = 6f;
+            VM.EqVM.Bands[1].Gain = 5f;
+            VM.EqVM.Bands[2].Gain = 3f;
+            StateHasChanged();
+        }
+    }
+
+    private void EnhanceVocal()
+    {
+        if (VM.EqVM.Bands.Count >= 7)
+        {
+            VM.EqVM.Bands[4].Gain = 3f;
+            VM.EqVM.Bands[5].Gain = 4.5f;
+            VM.EqVM.Bands[6].Gain = 3f;
+            StateHasChanged();
+        }
+    }
+
+    private void EnhanceTreble()
+    {
+        if (VM.EqVM.Bands.Count >= 10)
+        {
+            VM.EqVM.Bands[7].Gain = 3f;
+            VM.EqVM.Bands[8].Gain = 5f;
+            VM.EqVM.Bands[9].Gain = 5.5f;
+            StateHasChanged();
+        }
+    }
+
+    private string GetEqCurveSvgPath()
+    {
+        if (VM.EqVM.Bands.Count == 0) return "M 0 50 L 500 50 L 500 100 L 0 100 Z";
+
+        // Map 10 bands across 0..500 X and gain (-15..+15) to Y (85..15)
+        var points = new List<(float X, float Y)>();
+        points.Add((0, 50 - (VM.EqVM.Bands[0].Gain / 15f * 35f)));
+
+        for (int i = 0; i < VM.EqVM.Bands.Count; i++)
+        {
+            float x = (i + 0.5f) * (500f / VM.EqVM.Bands.Count);
+            float y = 50 - (VM.EqVM.Bands[i].Gain / 15f * 35f);
+            points.Add((x, y));
+        }
+        points.Add((500, 50 - (VM.EqVM.Bands[^1].Gain / 15f * 35f)));
+
+        // Create smooth cubic SVG curve
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"M {points[0].X:F1} {points[0].Y:F1} ");
+        for (int i = 1; i < points.Count; i++)
+        {
+            float prevX = points[i - 1].X;
+            float prevY = points[i - 1].Y;
+            float currX = points[i].X;
+            float currY = points[i].Y;
+            float midX = (prevX + currX) / 2f;
+            sb.Append($"C {midX:F1} {prevY:F1}, {midX:F1} {currY:F1}, {currX:F1} {currY:F1} ");
+        }
+
+        sb.Append("L 500 100 L 0 100 Z");
+        return sb.ToString();
+    }
+
+    public void Dispose()
+    {
+        VM.EqVM.PropertyChanged -= OnEqVmPropertyChanged;
+    }
+}

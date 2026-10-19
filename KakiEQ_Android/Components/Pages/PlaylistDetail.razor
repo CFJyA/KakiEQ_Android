@@ -1,0 +1,360 @@
+@page "/playlist-detail"
+@inject MainViewModel VM
+@implements IDisposable
+
+@if (VM.PlaylistDetailVM != null)
+{
+    <div class="p-3">
+        <!-- Top Back Bar -->
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <button class="kaki-icon-btn" style="background: var(--app-surface-elevated);" @onclick="() => VM.GoBack()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                </button>
+                <span style="font-size: 14px; font-weight: 700; color: var(--app-text-secondary);">Detalle de Playlist</span>
+            </div>
+
+            <!-- Edit Details Button -->
+            <button class="kaki-btn-chip" @onclick="OpenEditModal">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                <span>Editar</span>
+            </button>
+        </div>
+
+        <!-- Playlist Hero Header -->
+        <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; margin-bottom: 20px;">
+            <!-- Cover Art with Change Button Overlay -->
+            <div style="position: relative; width: min(60vw, 210px); height: min(60vw, 210px); border-radius: 20px; background: var(--app-accent-surface); overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1.5px solid var(--app-accent); margin: auto;">
+                @{ var plDetailCover = CoverImageHelper.GetImageSrc(VM.PlaylistDetailVM.CoverImagePath); }
+                @if (plDetailCover != null)
+                {
+                    <img src="@plDetailCover" alt="@VM.PlaylistDetailVM.PlaylistName" style="width: 100%; height: 100%; object-fit: cover;" />
+                }
+                else
+                {
+                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="var(--app-accent)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+                    </div>
+                }
+
+                <!-- Quick Pick Cover Pill -->
+                <button class="kaki-btn-chip" style="position: absolute; bottom: 8px; right: 8px; font-size: 11px; padding: 4px 8px; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.25);"
+                        @onclick="() => VM.PlaylistDetailVM.PickCoverImageAsync()" title="Cambiar portada">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                    <span>Portada</span>
+                </button>
+            </div>
+
+            <!-- Title & Metadata -->
+            <div style="max-width: 90%;">
+                <span style="background: var(--app-accent-container); color: var(--app-accent-text); font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">PLAYLIST</span>
+                <h2 style="font-size: 22px; font-weight: 800; margin: 6px 0 2px 0; word-break: break-word;">@VM.PlaylistDetailVM.PlaylistName</h2>
+                <div style="font-size: 13px; color: var(--app-text-subtle);">@VM.PlaylistDetailVM.TotalTracks canciones • @VM.PlaylistDetailVM.TotalLength</div>
+
+                <!-- Playlist Description -->
+                @if (!string.IsNullOrWhiteSpace(VM.PlaylistDetailVM.Description))
+                {
+                    <p style="font-size: 13px; color: var(--app-text-secondary); max-width: 440px; margin: 8px auto 0 auto; line-height: 1.4; white-space: pre-wrap;">
+                        @VM.PlaylistDetailVM.Description
+                    </p>
+                }
+                else
+                {
+                    <div style="font-size: 11px; color: var(--app-text-muted); margin-top: 6px; cursor: pointer;" @onclick="OpenEditModal">
+                        <span>+ Añadir descripción</span>
+                    </div>
+                }
+            </div>
+
+            <!-- Action Buttons Row -->
+            <div style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; justify-content: center;">
+                <button class="kaki-btn-primary" @onclick="PlayAllAsync">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <span>Reproducir</span>
+                </button>
+
+                <!-- Reorder Mode Toggle -->
+                <button class="kaki-btn-chip @(_isReorderMode ? "active" : "")" @onclick="() => _isReorderMode = !_isReorderMode" title="Mover orden de las canciones">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 15h18v-2H3v2zm0 4h18v-2H3v2zm0-8h18V9H3v2zm0-6v2h18V5H3z"/></svg>
+                    <span>@(_isReorderMode ? "Listo" : "Mover orden")</span>
+                </button>
+
+                <!-- Delete Playlist -->
+                <button class="kaki-btn-chip" style="color: var(--app-danger); border-color: rgba(255, 128, 128, 0.3);" @onclick="DeletePlaylistAsync">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                    <span>Eliminar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tracklist Header -->
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+            <h3 style="font-size: 16px; font-weight: 700; margin: 0;">Canciones en la lista</h3>
+            @if (_isReorderMode)
+            {
+                <span style="font-size: 11px; color: var(--app-accent); font-weight: 600;">Usa ▲ ▼ para cambiar orden</span>
+            }
+        </div>
+
+        @if (VM.PlaylistDetailVM.Tracks.Count == 0)
+        {
+            <div style="text-align: center; padding: 32px 16px; color: var(--app-text-muted);">
+                <div style="font-size: 14px;">Esta playlist no tiene canciones aún.</div>
+                <div style="font-size: 12px; margin-top: 4px;">Usa el menú de 3 puntos en Canciones para añadir pistas aquí.</div>
+            </div>
+        }
+        else
+        {
+            <div class="kaki-song-list" style="padding: 0;">
+                @for (int i = 0; i < VM.PlaylistDetailVM.Tracks.Count; i++)
+                {
+                    var track = VM.PlaylistDetailVM.Tracks[i];
+                    int index = i;
+                    int displayNum = i + 1;
+                    <div @key="track.FilePath" class="kaki-song-row @(VM.CurrentTrack?.FilePath == track.FilePath ? "active" : "")"
+                         @onclick="() => PlayTrackAsync(track)">
+                        
+                        <!-- Number or Reorder Up/Down Controls -->
+                        @if (_isReorderMode)
+                        {
+                            <div style="display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; min-width: 32px;" @onclick:stopPropagation="true">
+                                <button class="kaki-icon-btn" style="width: 24px; height: 20px; padding: 0; @(index == 0 ? "opacity: 0.25; pointer-events: none;" : "")"
+                                        disabled="@(index == 0)"
+                                        @onclick="() => MoveTrackUpAsync(index)">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--app-accent)"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+                                </button>
+                                <span style="font-size: 11px; font-weight: 700; color: var(--app-accent); line-height: 1;">@displayNum</span>
+                                <button class="kaki-icon-btn" style="width: 24px; height: 20px; padding: 0; @(index == VM.PlaylistDetailVM.Tracks.Count - 1 ? "opacity: 0.25; pointer-events: none;" : "")"
+                                        disabled="@(index == VM.PlaylistDetailVM.Tracks.Count - 1)"
+                                        @onclick="() => MoveTrackDownAsync(index)">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--app-accent)"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6-6-6-6 1.41-1.41z"/></svg>
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div style="width: 24px; text-align: center; font-size: 12px; color: var(--app-text-muted); font-weight: 600;">
+                                @displayNum
+                            </div>
+                        }
+
+                        <div class="kaki-song-thumb" style="width: 38px; height: 38px; min-width: 38px;">
+                            @{ var plTrackSrc = CoverImageHelper.GetImageSrc(track.CoverImagePath); }
+                            @if (plTrackSrc != null)
+                            {
+                                <img src="@plTrackSrc" alt="@track.Title" />
+                            }
+                            else
+                            {
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                            }
+                        </div>
+
+                        <div class="kaki-song-meta">
+                            <div class="kaki-song-title" style="color: @(VM.CurrentTrack?.FilePath == track.FilePath ? "var(--app-accent)" : "var(--app-text-primary)");">
+                                @track.Title
+                            </div>
+                            <div class="kaki-song-artist-album">
+                                @track.Artist
+                            </div>
+                        </div>
+
+                        <div class="kaki-song-duration">
+                            @track.DurationFormatted
+                        </div>
+
+                        <!-- Remove from playlist button -->
+                        <button class="kaki-icon-btn" style="width: 32px; height: 32px; color: var(--app-danger);"
+                                @onclick:stopPropagation="true"
+                                @onclick="() => RemoveTrackFromPlaylistAsync(track)" title="Quitar de la playlist">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                        </button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Edit Playlist Details Modal -->
+    @if (_isEditModalOpen)
+    {
+        <div class="kaki-modal-backdrop" @onclick="() => _isEditModalOpen = false">
+            <div class="kaki-modal-sheet" @onclick:stopPropagation="true" style="border-radius: 20px; max-width: 440px; margin: auto;">
+                <div class="kaki-modal-header">
+                    <h3>Editar Playlist</h3>
+                    <button class="kaki-icon-btn" @onclick="() => _isEditModalOpen = false">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    </button>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 14px;">
+                    <!-- Cover selector -->
+                    <div style="display: flex; align-items: center; gap: 14px; background: var(--app-surface-elevated); border: 1px solid var(--app-border); border-radius: 14px; padding: 12px;">
+                        <div style="width: 64px; height: 64px; border-radius: 12px; background: var(--app-cover-placeholder-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid var(--app-border); flex-shrink: 0;">
+                            @{ var editCoverSrc = CoverImageHelper.GetImageSrc(VM.PlaylistDetailVM.CoverImagePath); }
+                            @if (editCoverSrc != null)
+                            {
+                                <img src="@editCoverSrc" style="width: 100%; height: 100%; object-fit: cover;" alt="Portada" />
+                            }
+                            else
+                            {
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+                            }
+                        </div>
+                        <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+                            <div style="font-size: 13px; font-weight: 700;">Portada de la Playlist</div>
+                            <div style="display: flex; gap: 8px;">
+                                <button class="kaki-btn-chip" @onclick="() => VM.PlaylistDetailVM.PickCoverImageAsync()">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                                    <span>Cambiar</span>
+                                </button>
+                                @if (!string.IsNullOrEmpty(VM.PlaylistDetailVM.CoverImagePath))
+                                {
+                                    <button class="kaki-btn-chip" style="color: var(--app-danger);" @onclick="() => VM.PlaylistDetailVM.RemoveCoverImageAsync()">
+                                        <span>Quitar</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Name input -->
+                    <div>
+                        <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle); display: block; margin-bottom: 4px;">NOMBRE DE LA PLAYLIST</label>
+                        <input class="kaki-input" type="text" @bind="_editPlaylistName" />
+                    </div>
+
+                    <!-- Description input -->
+                    <div>
+                        <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle); display: block; margin-bottom: 4px;">DESCRIPCIÓN PEQUEÑA</label>
+                        <textarea class="kaki-input" rows="3" @bind="_editPlaylistDescription" placeholder="Añade una descripción breve o notas sobre esta lista..."></textarea>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px;">
+                        <button class="kaki-btn-secondary" @onclick="() => _isEditModalOpen = false">Cancelar</button>
+                        <button class="kaki-btn-primary" @onclick="SaveEditModalAsync">Guardar Cambios</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private bool _isReorderMode = false;
+    private bool _isEditModalOpen = false;
+    private string _editPlaylistName = string.Empty;
+    private string _editPlaylistDescription = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        VM.PropertyChanged += OnVmPropertyChanged;
+        if (VM.PlaylistDetailVM != null)
+        {
+            VM.PlaylistDetailVM.PropertyChanged += OnPlaylistDetailVmPropertyChanged;
+        }
+    }
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // Only re-render when current playing track changes
+        if (e?.PropertyName == nameof(VM.CurrentTrack))
+        {
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnPlaylistDetailVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenEditModal()
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            _editPlaylistName = VM.PlaylistDetailVM.PlaylistName;
+            _editPlaylistDescription = VM.PlaylistDetailVM.Description;
+            _isEditModalOpen = true;
+        }
+    }
+
+    private async Task SaveEditModalAsync()
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            if (!string.IsNullOrWhiteSpace(_editPlaylistName))
+            {
+                VM.PlaylistDetailVM.PlaylistName = _editPlaylistName.Trim();
+            }
+            VM.PlaylistDetailVM.Description = _editPlaylistDescription.Trim();
+            await VM.PlaylistDetailVM.SavePlaylistMetaAsync();
+            await VM.LoadGlobalPlaylistsAsync();
+            VM.PlaylistsVM.LoadData();
+            _isEditModalOpen = false;
+        }
+    }
+
+    private async Task MoveTrackUpAsync(int index)
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            await VM.PlaylistDetailVM.MoveTrackUpAsync(index);
+        }
+    }
+
+    private async Task MoveTrackDownAsync(int index)
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            await VM.PlaylistDetailVM.MoveTrackDownAsync(index);
+        }
+    }
+
+    private async Task PlayAllAsync()
+    {
+        if (VM.PlaylistDetailVM != null && VM.PlaylistDetailVM.Tracks.Count > 0)
+        {
+            await VM.PlayTrackAsync(VM.PlaylistDetailVM.Tracks[0], VM.PlaylistDetailVM.Tracks.ToList());
+        }
+    }
+
+    private async Task PlayTrackAsync(Track track)
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            await VM.PlayTrackAsync(track, VM.PlaylistDetailVM.Tracks.ToList());
+        }
+    }
+
+    private async Task RemoveTrackFromPlaylistAsync(Track track)
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            await VM.DbService.RemoveTrackFromPlaylistAsync(VM.PlaylistDetailVM.PlaylistName, track);
+            VM.PlaylistDetailVM.Tracks.Remove(track);
+            await VM.PlaylistDetailVM.ReorderTracksAsync();
+            await VM.LoadGlobalPlaylistsAsync();
+        }
+    }
+
+    private async Task DeletePlaylistAsync()
+    {
+        if (VM.PlaylistDetailVM != null)
+        {
+            await VM.DbService.DeletePlaylistAsync(VM.PlaylistDetailVM.CurrentPlaylist.Id);
+            await VM.LoadGlobalPlaylistsAsync();
+            VM.PlaylistsVM.LoadData();
+            VM.GoBack();
+        }
+    }
+
+    public void Dispose()
+    {
+        VM.PropertyChanged -= OnVmPropertyChanged;
+        if (VM.PlaylistDetailVM != null)
+        {
+            VM.PlaylistDetailVM.PropertyChanged -= OnPlaylistDetailVmPropertyChanged;
+        }
+    }
+}

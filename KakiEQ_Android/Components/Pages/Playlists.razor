@@ -1,0 +1,100 @@
+@page "/playlists"
+@inject MainViewModel VM
+@implements IDisposable
+
+<div class="p-3">
+    <!-- Header -->
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+        <div>
+            <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Playlists</h2>
+            <div style="font-size: 11px; color: var(--app-text-subtle); margin-top: 2px;">
+                Tus listas de reproducción personalizadas
+            </div>
+        </div>
+
+        <button class="kaki-btn-primary" @onclick="() => VM.IsCreatePlaylistOpen = true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <span>Nueva Playlist</span>
+        </button>
+    </div>
+
+    <!-- Playlists Grid -->
+    <div class="kaki-grid-cards" style="padding: 0;">
+        <!-- Card 0: Nueva Playlist Action Card -->
+        <div class="kaki-card" style="border: 2px dashed var(--app-border); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 180px; text-align: center; padding: 16px; cursor: pointer;"
+             @onclick="() => VM.IsCreatePlaylistOpen = true">
+            <div style="width: 48px; height: 48px; border-radius: 24px; background: var(--app-accent-surface); color: var(--app-accent); display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            </div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--app-text-primary);">Crear Playlist</div>
+            <div style="font-size: 11px; color: var(--app-text-subtle); margin-top: 2px;">Nueva lista vacía</div>
+        </div>
+
+        @foreach (var playlist in VM.PlaylistsVM.Playlists)
+        {
+            <div @key="playlist.Id" class="kaki-card" @onclick="() => OpenPlaylistDetail(playlist)">
+                <div class="kaki-card-cover" style="background: var(--app-accent-surface);">
+                    @{ var plCardSrc = CoverImageHelper.GetImageSrc(playlist.CoverImagePath); }
+                    @if (plCardSrc != null)
+                    {
+                        <img src="@plCardSrc" alt="@playlist.Name" />
+                    }
+                    else
+                    {
+                        <svg width="42" height="42" viewBox="0 0 24 24" fill="var(--app-accent)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+                    }
+                </div>
+                <div class="kaki-card-body" style="display: flex; align-items: center; justify-content: space-between;">
+                    <div style="min-width: 0; flex: 1;">
+                        <div class="kaki-card-title">@playlist.Name</div>
+                        <div class="kaki-card-subtitle" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            @playlist.TrackCountFormatted
+                            @if (!string.IsNullOrWhiteSpace(playlist.Description))
+                            {
+                                <span> • @playlist.Description</span>
+                            }
+                        </div>
+                    </div>
+                    <button class="kaki-icon-btn" style="width: 28px; height: 28px;"
+                            @onclick:stopPropagation="true"
+                            @onclick="() => DeletePlaylistAsync(playlist)" title="Eliminar">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--app-danger)"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        VM.PlaylistsVM.PropertyChanged += OnPlaylistsVmPropertyChanged;
+        if (VM.PlaylistsVM.Playlists.Count == 0)
+        {
+            VM.PlaylistsVM.LoadData();
+        }
+    }
+
+    private void OnPlaylistsVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenPlaylistDetail(Playlist playlist)
+    {
+        VM.OpenPlaylistDetail(playlist);
+    }
+
+    private async Task DeletePlaylistAsync(Playlist playlist)
+    {
+        await VM.DbService.DeletePlaylistAsync(playlist.Name);
+        await VM.LoadGlobalPlaylistsAsync();
+        VM.PlaylistsVM.LoadData();
+    }
+
+    public void Dispose()
+    {
+        VM.PlaylistsVM.PropertyChanged -= OnPlaylistsVmPropertyChanged;
+    }
+}

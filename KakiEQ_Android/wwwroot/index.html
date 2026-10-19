@@ -24,7 +24,25 @@
     </div>
 
     <script src="_framework/blazor.webview.js" autostart="false"></script>
+    <script>
+        window.scrollActiveLyric = function (smooth) {
+            requestAnimationFrame(() => {
+                const container = document.getElementById('lyricsScrollContainer');
+                const active = document.querySelector('.lyric-line-item.active');
+                if (!container || !active) return;
 
+                const lineTop = active.offsetTop;
+                const lineHeight = active.offsetHeight;
+                const containerHeight = container.clientHeight;
+                const targetScroll = Math.max(0, lineTop + (lineHeight / 2) - (containerHeight / 2));
+
+                container.scrollTo({
+                    top: targetScroll,
+                    behavior: smooth === false ? 'auto' : 'smooth'
+                });
+            });
+        };
+    </script>
 </body>
 
 </html>

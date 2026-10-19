@@ -1,0 +1,213 @@
+@page "/artist-detail"
+@inject MainViewModel VM
+@implements IDisposable
+
+@if (VM.ArtistDetailVM != null)
+{
+    <div class="p-3">
+        <!-- Top Back Bar -->
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+            <button class="kaki-icon-btn" style="background: var(--app-surface-elevated);" @onclick="() => VM.GoBack()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            </button>
+            <span style="font-size: 14px; font-weight: 700; color: var(--app-text-secondary);">Detalle de Artista</span>
+        </div>
+
+        <!-- Artist Hero Header -->
+        <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; margin-bottom: 20px;">
+            <div style="position: relative; width: 140px; height: 140px; cursor: pointer;" @onclick="ChangeArtistPhotoAsync" title="Toca para cambiar la foto del artista">
+                <div style="width: 140px; height: 140px; border-radius: 70px; background: var(--app-cover-placeholder-bg); overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 2px solid var(--app-accent);">
+                    @{ var artistImgSrc = CoverImageHelper.GetImageSrc(VM.ArtistDetailVM.CoverImagePath); }
+                    @if (artistImgSrc != null)
+                    {
+                        <img src="@artistImgSrc" alt="@VM.ArtistDetailVM.ArtistName" style="width: 100%; height: 100%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        </div>
+                    }
+                </div>
+                <!-- Camera / Edit Badge Button -->
+                <button class="kaki-icon-btn" style="position: absolute; bottom: 2px; right: 2px; width: 38px; height: 38px; border-radius: 19px; background: var(--app-accent); color: #121212; border: 2px solid var(--app-bg); box-shadow: 0 4px 10px rgba(0,0,0,0.5);"
+                        @onclick="ChangeArtistPhotoAsync" @onclick:stopPropagation="true" title="Cambiar foto de artista">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 11.5V13H9v3.5L4.5 12 9 7.5V11h6V7.5l4.5 4.5-4.5 4.5z"/></svg>
+                </button>
+            </div>
+
+            <div>
+                <span style="background: var(--app-accent-container); color: var(--app-accent-text); font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">ARTISTA</span>
+                <h2 style="font-size: 24px; font-weight: 800; margin: 6px 0 2px 0;">@VM.ArtistDetailVM.ArtistName</h2>
+                <div style="font-size: 13px; color: var(--app-text-subtle);">@VM.ArtistDetailVM.Tracks.Count canciones registradas</div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div style="display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; justify-content: center;">
+                <button class="kaki-btn-primary" @onclick="PlayAllAsync">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <span>Reproducir Todo</span>
+                </button>
+
+                <button class="kaki-btn-secondary" @onclick="ChangeArtistPhotoAsync">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                    <span>Cambiar Foto</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Discografía / Álbumes -->
+        @if (VM.ArtistDetailVM.Albums.Count > 0)
+        {
+            <div style="margin-bottom: 24px;">
+                <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">Álbumes (@VM.ArtistDetailVM.Albums.Count)</h3>
+                <div class="kaki-carousel" style="display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch;">
+                    @foreach (var album in VM.ArtistDetailVM.Albums)
+                    {
+                        <div @key="album.Title" class="kaki-card" style="width: 130px; min-width: 130px;" @onclick="() => VM.OpenAlbumDetail(album)">
+                            <div class="kaki-card-cover">
+                                @{ var albumSrc = CoverImageHelper.GetImageSrc(album.CoverImagePath); }
+                                @if (albumSrc != null)
+                                {
+                                    <img src="@albumSrc" alt="@album.Title" />
+                                }
+                                else
+                                {
+                                    <svg width="36" height="36" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
+                                }
+                            </div>
+                            <div class="kaki-card-body">
+                                <div class="kaki-card-title">@album.Title</div>
+                                <div class="kaki-card-subtitle">@album.Artist</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- All Tracks -->
+        <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 10px;">Todas las Canciones</h3>
+        <div class="kaki-song-list" style="padding: 0;">
+            @for (int i = 0; i < VM.ArtistDetailVM.Tracks.Count; i++)
+            {
+                var track = VM.ArtistDetailVM.Tracks[i];
+                int index = i + 1;
+                <div @key="track.FilePath" class="kaki-song-row @(VM.CurrentTrack?.FilePath == track.FilePath ? "active" : "")"
+                     @onclick="() => PlayTrackAsync(track)">
+                    <div style="width: 24px; text-align: center; font-size: 12px; color: var(--app-text-muted); font-weight: 600;">
+                        @index
+                    </div>
+                    <div class="kaki-song-thumb" style="width: 38px; height: 38px; min-width: 38px;">
+                        @{ var trackSrc = CoverImageHelper.GetImageSrc(track.CoverImagePath); }
+                        @if (trackSrc != null)
+                        {
+                            <img src="@trackSrc" alt="@track.Title" />
+                        }
+                        else
+                        {
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                        }
+                    </div>
+                    <div class="kaki-song-meta">
+                        <div class="kaki-song-title" style="color: @(VM.CurrentTrack?.FilePath == track.FilePath ? "var(--app-accent)" : "var(--app-text-primary)");">
+                            @track.Title
+                        </div>
+                        <div class="kaki-song-artist-album">
+                            @track.Album
+                        </div>
+                    </div>
+                    <div class="kaki-song-duration">
+                        @track.DurationFormatted
+                    </div>
+                    <button class="kaki-icon-btn" style="width: 32px; height: 32px;"
+                            @onclick:stopPropagation="true"
+                            @onclick="() => OpenTrackMenu(track)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--app-text-subtle)"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        VM.PropertyChanged += OnVmPropertyChanged;
+        if (VM.ArtistDetailVM != null)
+        {
+            VM.ArtistDetailVM.PropertyChanged += OnVmPropertyChanged;
+        }
+    }
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e?.PropertyName == nameof(VM.CurrentTrack))
+        {
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task PlayAllAsync()
+    {
+        if (VM.ArtistDetailVM != null && VM.ArtistDetailVM.Tracks.Count > 0)
+        {
+            await VM.PlayTrackAsync(VM.ArtistDetailVM.Tracks[0], VM.ArtistDetailVM.Tracks.ToList());
+        }
+    }
+
+    private async Task PlayTrackAsync(Track track)
+    {
+        if (VM.ArtistDetailVM != null)
+        {
+            await VM.PlayTrackAsync(track, VM.ArtistDetailVM.Tracks.ToList());
+        }
+    }
+
+    private void OpenTrackMenu(Track track)
+    {
+        VM.SelectedMenuTrack = track;
+        VM.IsTrackMenuOpen = true;
+    }
+
+    private async Task ChangeArtistPhotoAsync()
+    {
+        try
+        {
+            var result = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = $"Selecciona foto para {VM.ArtistDetailVM?.ArtistName}",
+                FileTypes = FilePickerFileType.Images
+            });
+
+            if (result != null && VM.ArtistDetailVM != null)
+            {
+                string ext = Path.GetExtension(result.FullPath);
+                if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+                string tempPath = Path.Combine(FileSystem.CacheDirectory, $"artist_pick_{Guid.NewGuid():N}{ext}");
+                using (var s = await result.OpenReadAsync())
+                using (var fs = File.Create(tempPath))
+                {
+                    await s.CopyToAsync(fs);
+                }
+
+                await VM.ArtistDetailVM.SetCustomArtistPhotoAsync(tempPath);
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[ArtistDetail] Error changing photo: {ex.Message}");
+        }
+    }
+
+    public void Dispose()
+    {
+        VM.PropertyChanged -= OnVmPropertyChanged;
+        if (VM.ArtistDetailVM != null)
+        {
+            VM.ArtistDetailVM.PropertyChanged -= OnVmPropertyChanged;
+        }
+    }
+}

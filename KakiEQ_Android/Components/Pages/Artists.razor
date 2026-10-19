@@ -1,0 +1,94 @@
+@page "/artists"
+@inject MainViewModel VM
+@implements IDisposable
+
+<div class="p-3">
+    <!-- Header -->
+    <div style="margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div>
+                <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Artistas</h2>
+                <div style="font-size: 11px; color: var(--app-accent); font-weight: 600; margin-top: 2px;">
+                    @VM.ArtistsVM.TotalArtistsCountFormatted
+                </div>
+            </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div style="margin-top: 12px; position: relative;">
+            <input class="kaki-input" type="text" placeholder="Buscar artistas..."
+                   value="@VM.ArtistsVM.SearchQuery"
+                   @oninput="(e) => VM.ArtistsVM.SearchQuery = e.Value?.ToString() ?? string.Empty" />
+            @if (!string.IsNullOrEmpty(VM.ArtistsVM.SearchQuery))
+            {
+                <button class="kaki-icon-btn" style="position: absolute; right: 4px; top: 4px;" @onclick="() => VM.ArtistsVM.SearchQuery = string.Empty">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Artists Grid -->
+    @if (VM.ArtistsVM.Artists.Count == 0)
+    {
+        <div style="text-align: center; padding: 48px 16px; color: var(--app-text-muted);">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            <div style="font-size: 16px; font-weight: 700; margin-top: 12px; color: var(--app-text-secondary);">No se encontraron artistas</div>
+        </div>
+    }
+    else
+    {
+        <div class="kaki-grid-cards" style="padding: 0; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));">
+            @foreach (var artist in VM.ArtistsVM.Artists)
+            {
+                <div @key="artist.Name" class="kaki-card" style="padding: 16px 10px; display: flex; flex-direction: column; align-items: center; text-align: center;" @onclick="() => OpenArtistDetail(artist)">
+                    <!-- Circular Avatar -->
+                    <div style="width: 86px; height: 86px; border-radius: 43px; background: var(--app-cover-placeholder-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; border: 2px solid var(--app-border);">
+                        @{ var artistCoverSrc = CoverImageHelper.GetImageSrc(artist.CoverImagePath); }
+                        @if (artistCoverSrc != null)
+                        {
+                            <img src="@artistCoverSrc" alt="@artist.Name" style="width: 100%; height: 100%; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <svg width="38" height="38" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        }
+                    </div>
+
+                    <div style="font-size: 13px; font-weight: 700; color: var(--app-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">
+                        @artist.Name
+                    </div>
+                    <div style="font-size: 11px; color: var(--app-text-subtle); margin-top: 2px;">
+                        @artist.TrackCountFormatted
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        VM.ArtistsVM.PropertyChanged += OnArtistsVmPropertyChanged;
+        if (VM.ArtistsVM.Artists.Count == 0)
+        {
+            VM.ArtistsVM.LoadData();
+        }
+    }
+
+    private void OnArtistsVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenArtistDetail(ArtistItem artist)
+    {
+        VM.OpenArtistDetail(artist);
+    }
+
+    public void Dispose()
+    {
+        VM.ArtistsVM.PropertyChanged -= OnArtistsVmPropertyChanged;
+    }
+}

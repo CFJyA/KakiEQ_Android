@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace KakiEQ_Android
 {
@@ -15,6 +15,7 @@ namespace KakiEQ_Android
                 });
 
             builder.Services.AddMauiBlazorWebView();
+            builder.Services.AddSingleton<KakiEQ_Android.ViewModels.MainViewModel>(sp => KakiEQ_Android.ViewModels.MainViewModel.Instance);
 
 #if DEBUG
     		builder.Services.AddBlazorWebViewDeveloperTools();
