@@ -49,7 +49,7 @@ namespace KakiEQ_Android.ViewModels
             string playlistName = string.IsNullOrWhiteSpace(name) ? $"Playlist {realCount + 1}" : name;
             var newPlaylist = new Playlist { Name = playlistName, TrackCount = 0 };
             await _dbService.AddPlaylistAsync(newPlaylist);
-            await LoadPlaylistsAsync();
+            await LoadPlaylistsAsync(force: true);
             if (MainViewModel.Instance != null)
             {
                 await MainViewModel.Instance.LoadGlobalPlaylistsAsync();
@@ -59,8 +59,17 @@ namespace KakiEQ_Android.ViewModels
         public async Task DeletePlaylistAsync(Playlist playlist)
         {
             if (playlist == null || playlist.IsCreateCard) return;
+            RunOnUIThread(() =>
+            {
+                var match = Playlists.FirstOrDefault(p => p.Id == playlist.Id || p.Name.Equals(playlist.Name, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    Playlists.Remove(match);
+                }
+            });
             await _dbService.DeletePlaylistAsync(playlist.Id);
-            await LoadPlaylistsAsync();
+            await _dbService.DeletePlaylistAsync(playlist.Name);
+            await LoadPlaylistsAsync(force: true);
             if (MainViewModel.Instance != null)
             {
                 await MainViewModel.Instance.LoadGlobalPlaylistsAsync();

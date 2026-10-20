@@ -11,13 +11,13 @@
     <link rel="icon" href="data:,">
 </head>
 
-<body>
+<body style="background-color: #121212; margin: 0; padding: 0; overflow: hidden; user-select: none;">
 
     <div class="status-bar-safe-area"></div>
 
-    <div id="app">Loading...</div>
+    <div id="app"></div>
 
-    <div id="blazor-error-ui" data-nosnippet>
+    <div id="blazor-error-ui" data-nosnippet style="display:none;">
         An unhandled error has occurred.
         <a href="." class="reload">Reload</a>
         <span class="dismiss">🗙</span>
@@ -27,18 +27,12 @@
     <script>
         window.scrollActiveLyric = function (smooth) {
             requestAnimationFrame(() => {
-                const container = document.getElementById('lyricsScrollContainer');
-                const active = document.querySelector('.lyric-line-item.active');
-                if (!container || !active) return;
-
-                const lineTop = active.offsetTop;
-                const lineHeight = active.offsetHeight;
-                const containerHeight = container.clientHeight;
-                const targetScroll = Math.max(0, lineTop + (lineHeight / 2) - (containerHeight / 2));
-
-                container.scrollTo({
-                    top: targetScroll,
-                    behavior: smooth === false ? 'auto' : 'smooth'
+                const active = document.querySelector('.lyric-line-item.active') || document.getElementById('activeLyricLine');
+                if (!active) return;
+                active.scrollIntoView({
+                    behavior: smooth === false ? 'auto' : 'smooth',
+                    block: 'center',
+                    inline: 'nearest'
                 });
             });
         };

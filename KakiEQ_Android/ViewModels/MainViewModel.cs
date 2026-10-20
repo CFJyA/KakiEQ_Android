@@ -165,6 +165,15 @@ namespace KakiEQ_Android.ViewModels
         private int _activeLyricIndex = -1;
 
         public event EventHandler<int>? LyricLineChanged;
+        public event EventHandler? DataRefreshed;
+
+        public void NotifyAllDataChanged()
+        {
+            RunOnUIThread(() =>
+            {
+                DataRefreshed?.Invoke(this, EventArgs.Empty);
+            });
+        }
 
         private bool _isNowPlayingExpanded;
         public bool IsNowPlayingExpanded
@@ -670,6 +679,8 @@ namespace KakiEQ_Android.ViewModels
                         await UpdateLikeStateAsync();
                     }
                     await LoadGlobalPlaylistsAsync();
+                    PlaylistsVm.LoadData(force: true);
+                    NotifyAllDataChanged();
                 }
             });
 
@@ -701,20 +712,54 @@ namespace KakiEQ_Android.ViewModels
             CurrentSectionTitle = "Inicio";
             CurrentView = HomeVm;
             _ = LoadGlobalPlaylistsAsync();
+            _ = PrewarmViewModelsAsync();
             _ = CheckInitialMusicFolderAsync();
+        }
+
+        private async Task PrewarmViewModelsAsync()
+        {
+            await Task.Run(async () =>
+            {
+                try
+                {
+                    // Delay slightly to let the Home view mount and paint instantaneously
+                    await Task.Delay(2500);
+
+                    // Prewarm library, albums, artists and playlists sequentially in background
+                    await LibraryVm.LoadLibraryAsync(false);
+                    await AlbumsVm.LoadAlbumsAsync(false);
+                    await ArtistsVm.LoadArtistsAsync(false);
+                    await PlaylistsVm.LoadPlaylistsAsync(false);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[MainViewModel] Prewarm error: {ex.Message}");
+                }
+            });
         }
 
         private async Task CheckInitialMusicFolderAsync()
         {
-            await Task.Delay(400);
-            var settings = _settingsService.LoadSettings();
-            if (!string.IsNullOrEmpty(settings.MusicFolderPath) && Directory.Exists(settings.MusicFolderPath))
+            try
             {
-                _ = ScanLibraryFolderAsync(settings.MusicFolderPath);
+                // Only scan on first launch if library database has never been populated
+                var existingTracks = await _dbService.GetAllTracksAsync();
+                if (existingTracks.Count == 0)
+                {
+                    var settings = _settingsService.LoadSettings();
+                    string? targetFolder = !string.IsNullOrEmpty(settings.MusicFolderPath) && Directory.Exists(settings.MusicFolderPath)
+                        ? settings.MusicFolderPath
+                        : null;
+
+                    _ = Task.Run(async () =>
+                    {
+                        await ScanLibraryFolderAsync(targetFolder);
+                    });
+                }
             }
-            else
+            catch (Exception ex)
             {
-                _ = ScanLibraryFolderAsync(null);
+                System.Diagnostics.Debug.WriteLine($"[MainViewModel] Initial check error: {ex.Message}");
             }
         }
 
@@ -1139,11 +1184,15 @@ namespace KakiEQ_Android.ViewModels
                 }
 
                 _homeVm?.NotifyTrackMetadataChanged(updatedTrack);
-                if (_libraryVm != null) await _libraryVm.LoadLibraryAsync();
-                if (_albumsVm != null) await _albumsVm.LoadAlbumsAsync();
-                if (_artistsVm != null) await _artistsVm.LoadArtistsAsync();
-                if (_playlistsVm != null) await _playlistsVm.LoadPlaylistsAsync();
+                if (_libraryVm != null)
+                {
+                    _libraryVm.UpdateTrackInRealTime(updatedTrack);
+                }
+                if (_albumsVm != null) await _albumsVm.LoadAlbumsAsync(force: true);
+                if (_artistsVm != null) await _artistsVm.LoadArtistsAsync(force: true);
+                if (_playlistsVm != null) await _playlistsVm.LoadPlaylistsAsync(force: true);
                 UpdateAndroidForegroundService();
+                NotifyAllDataChanged();
             });
         }
 
@@ -1152,6 +1201,14 @@ namespace KakiEQ_Android.ViewModels
 #if ANDROID
             try
             {
+                // CRITICAL FOR ANDROID 14/15/16:
+                // Only start foreground service if track is selected AND audio is actually playing!
+                // Calling StartForegroundService when no audio is playing throws ForegroundServiceStartNotAllowedException / SecurityException!
+                if (!IsPlaying || CurrentTrack == null)
+                {
+                    return;
+                }
+
                 var context = Android.App.Application.Context;
                 var serviceIntent = new Intent(context, typeof(KakiAudioService));
                 if (OperatingSystem.IsAndroidVersionAtLeast(26))

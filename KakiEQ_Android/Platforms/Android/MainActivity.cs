@@ -72,8 +72,22 @@ namespace KakiEQ_Android
             base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
             if (requestCode == PermissionRequestCode)
             {
-                // Library scan can proceed
-                _ = MainViewModel.Instance?.ScanLibraryFolderAsync(null);
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var vm = MainViewModel.Instance;
+                        if (vm != null)
+                        {
+                            var tracks = await vm.DbService.GetAllTracksAsync();
+                            if (tracks.Count == 0)
+                            {
+                                await vm.ScanLibraryFolderAsync(null);
+                            }
+                        }
+                    }
+                    catch { }
+                });
             }
         }
 

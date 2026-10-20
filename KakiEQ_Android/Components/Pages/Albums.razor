@@ -39,7 +39,10 @@
     else
     {
         <div class="kaki-grid-cards" style="padding: 0;">
-            @foreach (var album in VM.AlbumsVM.Albums)
+            @{
+                var displayed = VM.AlbumsVM.Albums.Take(_displayLimit);
+            }
+            @foreach (var album in displayed)
             {
                 <div @key="album.Title + '_' + album.Artist" class="kaki-card" @onclick="() => OpenAlbumDetail(album)">
                     <div class="kaki-card-cover">
@@ -60,12 +63,23 @@
                 </div>
             }
         </div>
+
+        @if (VM.AlbumsVM.Albums.Count > _displayLimit)
+        {
+            <div style="text-align: center; padding: 16px 0 8px 0;">
+                <button class="kaki-btn-chip" style="padding: 8px 20px; font-weight: 600;" @onclick="() => _displayLimit += 60">
+                    <span>Cargar más álbumes (@(VM.AlbumsVM.Albums.Count - _displayLimit) restantes)</span>
+                </button>
+            </div>
+        }
     }
 </div>
 
 @code {
+    private int _displayLimit = 60;
     protected override void OnInitialized()
     {
+        VM.DataRefreshed += OnDataRefreshed;
         VM.AlbumsVM.PropertyChanged += OnAlbumsVmPropertyChanged;
         if (VM.AlbumsVM.Albums.Count == 0)
         {
@@ -83,8 +97,14 @@
         VM.OpenAlbumDetail(album);
     }
 
-    public void Dispose()
+        private void OnDataRefreshed(object? sender, EventArgs e)
     {
+        InvokeAsync(StateHasChanged);
+    }
+
+public void Dispose()
+    {
+        VM.DataRefreshed -= OnDataRefreshed;
         VM.AlbumsVM.PropertyChanged -= OnAlbumsVmPropertyChanged;
     }
 }

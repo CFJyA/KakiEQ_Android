@@ -53,18 +53,19 @@ namespace KakiEQ_Android.ViewModels
                 // 2. Recomendados para ti
                 var suggestions = allTracks.OrderBy(_ => rng.Next()).Take(20).ToList();
 
-                // 3. Tus Favoritos
-                var favorites = allTracks.Where(t => t.PlayCount > 0)
+                // 3. Tus Favoritos (Prioritizes Yollotl liked songs)
+                var likedTracks = await _dbService.GetTracksForPlaylistAsync("Yollotl");
+                List<Track> favorites;
+                if (likedTracks.Count > 0)
+                {
+                    favorites = likedTracks.Take(15).ToList();
+                }
+                else
+                {
+                    favorites = allTracks.Where(t => t.PlayCount > 0)
                                          .OrderByDescending(t => t.PlayCount)
                                          .Take(10).ToList();
-                if (favorites.Count == 0)
-                {
-                    var likedTracks = await _dbService.GetTracksForPlaylistAsync("Yollotl");
-                    if (likedTracks.Count > 0)
-                    {
-                        favorites = likedTracks.Take(10).ToList();
-                    }
-                    else
+                    if (favorites.Count == 0)
                     {
                         favorites = allTracks.OrderBy(_ => rng.Next()).Take(10).ToList();
                     }

@@ -71,6 +71,32 @@ namespace KakiEQ_Android.Services.Data
             }
         }
 
+        private void EnsureYollotlInList(List<Playlist> playlists)
+        {
+            var yollotl = playlists.FirstOrDefault(p => p.Name.Equals("Yollotl", StringComparison.OrdinalIgnoreCase));
+            if (yollotl == null)
+            {
+                yollotl = new Playlist
+                {
+                    Id = 1,
+                    Name = "Yollotl",
+                    Description = "Tus canciones favoritas (Yollotl)",
+                    TrackIds = new List<int>(),
+                    TrackFilePaths = new List<string>(),
+                    TrackCount = 0,
+                    CreatedAt = DateTime.Now
+                };
+                playlists.Insert(0, yollotl);
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(yollotl.Description))
+                {
+                    yollotl.Description = "Tus canciones favoritas (Yollotl)";
+                }
+            }
+        }
+
         public async Task<List<Playlist>> GetAllPlaylistsAsync(bool forceReload = false)
         {
             if (!forceReload && _cachedPlaylists != null)
@@ -81,6 +107,7 @@ namespace KakiEQ_Android.Services.Data
             if (!File.Exists(_playlistsDbPath))
             {
                 _cachedPlaylists = new List<Playlist>();
+                EnsureYollotlInList(_cachedPlaylists);
                 return _cachedPlaylists;
             }
 
@@ -89,11 +116,13 @@ namespace KakiEQ_Android.Services.Data
                 var json = await Task.Run(() => File.ReadAllText(_playlistsDbPath));
                 var playlists = JsonSerializer.Deserialize<List<Playlist>>(json) ?? new List<Playlist>();
                 _cachedPlaylists = playlists.Where(p => !p.IsCreateCard).ToList();
+                EnsureYollotlInList(_cachedPlaylists);
                 return _cachedPlaylists;
             }
             catch
             {
                 _cachedPlaylists = new List<Playlist>();
+                EnsureYollotlInList(_cachedPlaylists);
                 return _cachedPlaylists;
             }
         }
@@ -152,6 +181,7 @@ namespace KakiEQ_Android.Services.Data
 
         public async Task DeletePlaylistAsync(string playlistName)
         {
+            if (playlistName.Equals("Yollotl", StringComparison.OrdinalIgnoreCase)) return;
             var playlists = await GetAllPlaylistsAsync();
             var existing = playlists.FirstOrDefault(p => p.Name.Equals(playlistName, StringComparison.OrdinalIgnoreCase));
             if (existing != null)
@@ -165,7 +195,7 @@ namespace KakiEQ_Android.Services.Data
         {
             var playlists = await GetAllPlaylistsAsync();
             var existing = playlists.FirstOrDefault(p => p.Id == playlistId);
-            if (existing != null)
+            if (existing != null && !existing.Name.Equals("Yollotl", StringComparison.OrdinalIgnoreCase))
             {
                 playlists.Remove(existing);
                 await SavePlaylistsAsync(playlists);

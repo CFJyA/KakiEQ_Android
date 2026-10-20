@@ -39,7 +39,10 @@
     else
     {
         <div class="kaki-grid-cards" style="padding: 0; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));">
-            @foreach (var artist in VM.ArtistsVM.Artists)
+            @{
+                var displayed = VM.ArtistsVM.Artists.Take(_displayLimit);
+            }
+            @foreach (var artist in displayed)
             {
                 <div @key="artist.Name" class="kaki-card" style="padding: 16px 10px; display: flex; flex-direction: column; align-items: center; text-align: center;" @onclick="() => OpenArtistDetail(artist)">
                     <!-- Circular Avatar -->
@@ -64,12 +67,23 @@
                 </div>
             }
         </div>
+
+        @if (VM.ArtistsVM.Artists.Count > _displayLimit)
+        {
+            <div style="text-align: center; padding: 16px 0 8px 0;">
+                <button class="kaki-btn-chip" style="padding: 8px 20px; font-weight: 600;" @onclick="() => _displayLimit += 60">
+                    <span>Cargar más artistas (@(VM.ArtistsVM.Artists.Count - _displayLimit) restantes)</span>
+                </button>
+            </div>
+        }
     }
 </div>
 
 @code {
+    private int _displayLimit = 60;
     protected override void OnInitialized()
     {
+        VM.DataRefreshed += OnDataRefreshed;
         VM.ArtistsVM.PropertyChanged += OnArtistsVmPropertyChanged;
         if (VM.ArtistsVM.Artists.Count == 0)
         {
@@ -87,8 +101,14 @@
         VM.OpenArtistDetail(artist);
     }
 
-    public void Dispose()
+        private void OnDataRefreshed(object? sender, EventArgs e)
     {
+        InvokeAsync(StateHasChanged);
+    }
+
+public void Dispose()
+    {
+        VM.DataRefreshed -= OnDataRefreshed;
         VM.ArtistsVM.PropertyChanged -= OnArtistsVmPropertyChanged;
     }
 }

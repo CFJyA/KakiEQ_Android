@@ -46,41 +46,44 @@ namespace KakiEQ_Android.ViewModels
             if (!force && _allArtists.Count > 0 && Artists.Count > 0)
                 return;
 
-            var tracks = await _dbService.GetAllTracksAsync(force);
-            var artistTracksMap = new Dictionary<string, List<Track>>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var track in tracks)
+            var uniqueArtists = await Task.Run(async () =>
             {
-                var artists = ArtistHelper.SplitArtists(track.Artist);
-                foreach (var artist in artists)
+                var tracks = await _dbService.GetAllTracksAsync(force);
+                var artistTracksMap = new Dictionary<string, List<Track>>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var track in tracks)
                 {
-                    if (!artistTracksMap.TryGetValue(artist, out var list))
+                    var artists = ArtistHelper.SplitArtists(track.Artist);
+                    foreach (var artist in artists)
                     {
-                        list = new List<Track>();
-                        artistTracksMap[artist] = list;
+                        if (!artistTracksMap.TryGetValue(artist, out var list))
+                        {
+                            list = new List<Track>();
+                            artistTracksMap[artist] = list;
+                        }
+                        list.Add(track);
                     }
-                    list.Add(track);
                 }
-            }
 
-            var uniqueArtists = new List<ArtistItem>();
-            foreach (var kvp in artistTracksMap)
-            {
-                string artistName = kvp.Key;
-                var aTracks = kvp.Value;
-                string? customPhoto = _dbService.GetArtistPhotoPath(artistName);
-                string? cover = customPhoto ?? aTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
-
-                uniqueArtists.Add(new ArtistItem
+                var listRes = new List<ArtistItem>();
+                foreach (var kvp in artistTracksMap)
                 {
-                    Name = artistName,
-                    CoverImagePath = cover,
-                    TrackCount = aTracks.Count,
-                    AlbumCount = aTracks.Select(t => t.Album).Distinct(StringComparer.OrdinalIgnoreCase).Count()
-                });
-            }
+                    string artistName = kvp.Key;
+                    var aTracks = kvp.Value;
+                    string? customPhoto = _dbService.GetArtistPhotoPath(artistName);
+                    string? cover = customPhoto ?? aTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
 
-            uniqueArtists = uniqueArtists.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                    listRes.Add(new ArtistItem
+                    {
+                        Name = artistName,
+                        CoverImagePath = cover,
+                        TrackCount = aTracks.Count,
+                        AlbumCount = aTracks.Select(t => t.Album).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                    });
+                }
+
+                return listRes.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            });
 
             RunOnUIThread(() =>
             {

@@ -215,6 +215,7 @@
 @code {
     protected override void OnInitialized()
     {
+        VM.DataRefreshed += OnDataRefreshed;
         VM.PropertyChanged += OnVmPropertyChanged;
         VM.HomeVM.PropertyChanged += OnHomeVmPropertyChanged;
         if (VM.HomeVM.HistoryTracks.Count == 0 && VM.HomeVM.SuggestedTracks.Count == 0)
@@ -251,8 +252,14 @@
         await VM.PlayTrackAsync(track, queue);
     }
 
-    public void Dispose()
+        private void OnDataRefreshed(object? sender, EventArgs e)
     {
+        InvokeAsync(StateHasChanged);
+    }
+
+public void Dispose()
+    {
+        VM.DataRefreshed -= OnDataRefreshed;
         VM.PropertyChanged -= OnVmPropertyChanged;
         VM.HomeVM.PropertyChanged -= OnHomeVmPropertyChanged;
     }

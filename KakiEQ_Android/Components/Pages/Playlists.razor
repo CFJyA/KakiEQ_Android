@@ -18,7 +18,36 @@
         </button>
     </div>
 
-    <!-- Playlists Grid -->
+    <!-- 1. Yollotl (Favoritos) Signature Hero Card -->
+    @{
+        var yollotl = VM.PlaylistsVM.Playlists.FirstOrDefault(p => p.Name.Equals("Yollotl", StringComparison.OrdinalIgnoreCase));
+        int favCount = yollotl?.TrackCount ?? 0;
+    }
+    <div class="kaki-card" style="background: linear-gradient(135deg, #7B1FA2 0%, #C2185B 60%, #E91E63 100%); border: 1px solid rgba(255, 64, 129, 0.4); border-radius: 20px; padding: 20px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; box-shadow: 0 8px 24px rgba(233, 30, 99, 0.25);"
+         @onclick="() => OpenYollotlDetail(yollotl)">
+        <div style="display: flex; align-items: center; gap: 16px;">
+            <div style="width: 58px; height: 58px; border-radius: 18px; background: rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            </div>
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <h3 style="font-size: 19px; font-weight: 800; color: #FFFFFF; margin: 0;">Yollotl</h3>
+                    <span style="background: rgba(255, 255, 255, 0.25); color: #FFFFFF; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px; letter-spacing: 0.5px;">FAVORITOS</span>
+                </div>
+                <div style="font-size: 12px; color: #FCE4EC; margin-top: 4px; font-weight: 500;">
+                    @favCount @(favCount == 1 ? "canción favorita" : "canciones favoritas") • Corazón Kaki EQ
+                </div>
+            </div>
+        </div>
+
+        <button class="kaki-icon-btn" style="width: 46px; height: 46px; border-radius: 23px; background: #FFFFFF; color: #C2185B; box-shadow: 0 4px 14px rgba(0,0,0,0.35);"
+                @onclick:stopPropagation="true"
+                @onclick="() => PlayYollotlAsync(yollotl)" title="Reproducir Yollotl">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+    </div>
+
+    <!-- 2. Playlists Grid (User custom playlists + Create Card) -->
     <div class="kaki-grid-cards" style="padding: 0;">
         <!-- Card 0: Nueva Playlist Action Card -->
         <div class="kaki-card" style="border: 2px dashed var(--app-border); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 180px; text-align: center; padding: 16px; cursor: pointer;"
@@ -30,7 +59,7 @@
             <div style="font-size: 11px; color: var(--app-text-subtle); margin-top: 2px;">Nueva lista vacía</div>
         </div>
 
-        @foreach (var playlist in VM.PlaylistsVM.Playlists)
+        @foreach (var playlist in VM.PlaylistsVM.Playlists.Where(p => !p.Name.Equals("Yollotl", StringComparison.OrdinalIgnoreCase)))
         {
             <div @key="playlist.Id" class="kaki-card" @onclick="() => OpenPlaylistDetail(playlist)">
                 <div class="kaki-card-cover" style="background: var(--app-accent-surface);">
@@ -70,6 +99,7 @@
     protected override void OnInitialized()
     {
         VM.PlaylistsVM.PropertyChanged += OnPlaylistsVmPropertyChanged;
+        VM.DataRefreshed += OnDataRefreshed;
         if (VM.PlaylistsVM.Playlists.Count == 0)
         {
             VM.PlaylistsVM.LoadData();
@@ -81,20 +111,43 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void OnDataRefreshed(object? sender, EventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
     private void OpenPlaylistDetail(Playlist playlist)
     {
         VM.OpenPlaylistDetail(playlist);
     }
 
+    private void OpenYollotlDetail(Playlist? yollotl)
+    {
+        if (yollotl == null)
+        {
+            yollotl = new Playlist { Name = "Yollotl", Description = "Tus canciones favoritas (Yollotl)", TrackCount = 0 };
+        }
+        VM.OpenPlaylistDetail(yollotl);
+    }
+
+    private async Task PlayYollotlAsync(Playlist? yollotl)
+    {
+        var tracks = await VM.DbService.GetTracksForPlaylistAsync("Yollotl");
+        if (tracks.Count > 0)
+        {
+            await VM.PlayTrackAsync(tracks[0], tracks);
+        }
+    }
+
     private async Task DeletePlaylistAsync(Playlist playlist)
     {
-        await VM.DbService.DeletePlaylistAsync(playlist.Name);
-        await VM.LoadGlobalPlaylistsAsync();
-        VM.PlaylistsVM.LoadData();
+        await VM.PlaylistsVM.DeletePlaylistAsync(playlist);
+        await InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()
     {
         VM.PlaylistsVM.PropertyChanged -= OnPlaylistsVmPropertyChanged;
+        VM.DataRefreshed -= OnDataRefreshed;
     }
 }

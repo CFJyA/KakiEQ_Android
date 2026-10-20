@@ -474,28 +474,75 @@
     @if (VM.IsMetadataEditorOpen)
     {
         <div class="kaki-modal-backdrop" @onclick="() => VM.IsMetadataEditorOpen = false">
-            <div class="kaki-modal-sheet" @onclick:stopPropagation="true">
+            <div class="kaki-modal-sheet" style="max-height: 90vh;" @onclick:stopPropagation="true">
                 <div class="kaki-modal-header">
-                    <h3>Editor de Metadatos y Letra LRC</h3>
+                    <div>
+                        <h3 style="margin: 0; font-size: 18px; font-weight: 800;">Visualizador y Editor de Metadatos</h3>
+                        <div style="font-size: 11px; color: var(--app-text-subtle); margin-top: 2px;">ID3 Tags &amp; Sincronizador LRC en tiempo real</div>
+                    </div>
                     <button class="kaki-icon-btn" @onclick="() => VM.IsMetadataEditorOpen = false">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                     </button>
                 </div>
 
+                <!-- Song Selector Header -->
+                <div style="background: var(--app-surface-elevated); border: 1px solid var(--app-border); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                            <span style="background: var(--app-accent-container); color: var(--app-accent-text); font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; flex-shrink: 0;">
+                                @VM.MetadataVM.FormatBadge
+                            </span>
+                            <span style="background: rgba(255,255,255,0.06); border: 1px solid var(--app-border); font-size: 10px; color: var(--app-text-subtle); padding: 2px 7px; border-radius: 6px; flex-shrink: 0;">
+                                @VM.MetadataVM.TagTypeText
+                            </span>
+                            <div style="min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 700; color: #FFFFFF;">
+                                @(VM.MetadataVM.SelectedTrack?.Title ?? "Sin canción seleccionada")
+                                <span style="font-size: 11px; font-weight: 400; color: var(--app-accent);"> • @(VM.MetadataVM.SelectedTrack?.Artist ?? "")</span>
+                            </div>
+                        </div>
+
+                        <button class="kaki-btn-chip" style="font-size: 11px; padding: 4px 10px;" @onclick="() => _isSongPickerOpen = !_isSongPickerOpen">
+                            <span>@(_isSongPickerOpen ? "Cerrar lista" : "Cambiar canción")</span>
+                        </button>
+                    </div>
+
+                    @if (_isSongPickerOpen)
+                    {
+                        <div style="margin-top: 10px; border-top: 1px solid var(--app-border); padding-top: 10px; max-height: 180px; overflow-y: auto;">
+                            <input class="kaki-input" style="height: 32px; font-size: 11px; margin-bottom: 8px;" type="text" placeholder="Buscar canción por título o artista..."
+                                   value="@VM.MetadataVM.SearchQuery"
+                                   @oninput="(e) => VM.MetadataVM.SearchQuery = e.Value?.ToString() ?? string.Empty" />
+                            @foreach (var t in VM.MetadataVM.FilteredTracks)
+                            {
+                                <div class="kaki-song-row" style="padding: 6px 8px; cursor: pointer; @(t.FilePath == VM.MetadataVM.SelectedTrack?.FilePath ? "background: var(--app-accent-surface);" : "")"
+                                     @onclick="() => { VM.MetadataVM.SelectTrack(t); _isSongPickerOpen = false; }">
+                                    <div class="kaki-song-meta">
+                                        <div class="kaki-song-title" style="font-size: 12px;">@t.Title</div>
+                                        <div class="kaki-song-artist-album" style="font-size: 10px;">@t.Artist • @t.Album</div>
+                                    </div>
+                                    <div class="kaki-song-duration" style="font-size: 11px;">@t.DurationFormatted</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
                 <!-- Tabs: Metadatos vs. Sincronizador LRC -->
-                <div style="display: flex; gap: 10px; margin-bottom: 16px;">
-                    <button class="kaki-btn-chip @(!_isLrcTabActive ? "active" : "")" @onclick="() => _isLrcTabActive = false">
-                        Metadatos ID3
+                <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                    <button class="kaki-btn-chip @(!_isLrcTabActive ? "active" : "")" style="flex: 1; justify-content: center;" @onclick="() => _isLrcTabActive = false">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <span>Metadatos ID3</span>
                     </button>
-                    <button class="kaki-btn-chip @(_isLrcTabActive ? "active" : "")" @onclick="() => _isLrcTabActive = true">
-                        Sincronizador LRC
+                    <button class="kaki-btn-chip @(_isLrcTabActive ? "active" : "")" style="flex: 1; justify-content: center;" @onclick="() => _isLrcTabActive = true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                        <span>Sincronizador LRC</span>
                     </button>
                 </div>
 
                 @if (!_isLrcTabActive)
                 {
                     <!-- Metadata Form -->
-                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
                         <!-- Cover Image Selector -->
                         <div style="display: flex; align-items: center; gap: 14px; background: var(--app-surface-elevated); border: 1px solid var(--app-border); border-radius: 14px; padding: 12px;">
                             <div style="width: 72px; height: 72px; border-radius: 12px; background: var(--app-cover-placeholder-bg); overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid var(--app-border); flex-shrink: 0;">
@@ -542,6 +589,16 @@
                             <input class="kaki-input" type="text" @bind="VM.MetadataVM.EditAlbum" />
                         </div>
 
+                        <div>
+                            <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">INTÉRPRETE DEL ÁLBUM</label>
+                            <input class="kaki-input" type="text" @bind="VM.MetadataVM.EditAlbumArtist" placeholder="Artista principal del álbum..." />
+                        </div>
+
+                        <div>
+                            <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">COMPOSITOR</label>
+                            <input class="kaki-input" type="text" @bind="VM.MetadataVM.EditComposer" placeholder="Compositor de la canción..." />
+                        </div>
+
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                             <div>
                                 <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">GÉNERO</label>
@@ -553,8 +610,33 @@
                             </div>
                         </div>
 
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div>
+                                <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">PISTA #</label>
+                                <input class="kaki-input" type="number" @bind="VM.MetadataVM.EditTrackNumber" />
+                            </div>
+                            <div>
+                                <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">DISCO #</label>
+                                <input class="kaki-input" type="number" @bind="VM.MetadataVM.EditDiscNumber" />
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(VM.MetadataVM.SelectedTrack?.FilePath))
+                        {
+                            <div style="font-size: 10px; color: var(--app-text-subtle); word-break: break-all; background: rgba(0,0,0,0.2); padding: 6px 10px; border-radius: 8px;">
+                                @VM.MetadataVM.SelectedTrack.FilePath
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(VM.MetadataVM.StatusMessage))
+                        {
+                            <div style="font-size: 12px; font-weight: 600; color: var(--app-secondary); margin-top: 4px;">
+                                @VM.MetadataVM.StatusMessage
+                            </div>
+                        }
+
                         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;">
-                            <button class="kaki-btn-secondary" @onclick="() => VM.IsMetadataEditorOpen = false">Cancelar</button>
+                            <button class="kaki-btn-secondary" @onclick="() => VM.IsMetadataEditorOpen = false">Cerrar</button>
                             <button class="kaki-btn-primary" @onclick="SaveMetadataAsync">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
                                 <span>Guardar Cambios</span>
@@ -568,7 +650,7 @@
                     <div style="display: flex; flex-direction: column; gap: 12px;">
                         <!-- Mini Playback Strip -->
                         <div style="background: var(--app-surface-elevated); border: 1px solid var(--app-border); border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 12px;">
-                            <button class="kaki-fab-play" style="width: 36px; height: 36px;" @onclick="() => VM.PlayPauseCommand.Execute(null)">
+                            <button class="kaki-fab-play" style="width: 36px; height: 36px;" @onclick="ToggleAudioForSelectedTrackAsync">
                                 @if (VM.IsPlaying)
                                 {
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
@@ -580,35 +662,114 @@
                             </button>
 
                             <span style="font-size: 13px; font-weight: 700; color: var(--app-accent); font-family: monospace;">
-                                @VM.CurrentPositionFormatted
+                                @TimeSpan.FromSeconds(VM.CurrentPositionSeconds).ToString(@"mm\:ss\.ff")
                             </span>
 
-                            <input type="range" min="0" max="@VM.TotalDurationSeconds" step="0.5"
+                            <input type="range" min="0" max="@VM.TotalDurationSeconds" step="0.2"
                                    value="@VM.CurrentPositionSeconds"
                                    @oninput="(e) => OnSeekSliderChanged(e)"
                                    style="flex: 1;" />
 
                             <span style="font-size: 12px; color: var(--app-text-subtle); font-family: monospace;">
-                                @VM.TotalDurationFormatted
+                                @TimeSpan.FromSeconds(VM.TotalDurationSeconds).ToString(@"mm\:ss\.ff")
                             </span>
                         </div>
 
-                        <!-- Raw Lyrics Text Input -->
-                        <div>
-                            <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">LETRA DE LA CANCIÓN (UN VERSO POR LÍNEA):</label>
-                            <textarea class="kaki-input" rows="8" @bind="VM.MetadataVM.LrcRawText" placeholder="Pega aquí la letra de la canción..."></textarea>
-                        </div>
+                        @if (!VM.MetadataVM.IsLrcSyncMode)
+                        {
+                            <!-- STEP 1: Plain text / raw verses input -->
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <label style="font-size: 11px; font-weight: 700; color: var(--app-text-subtle);">1. PEGA O ESCRIBE LA LETRA (UN VERSO POR LÍNEA):</label>
+                                    @if (VM.MetadataVM.LrcSyncLines.Count > 0)
+                                    {
+                                        <button class="kaki-btn-chip" style="font-size: 10px; padding: 2px 8px;" @onclick="() => VM.MetadataVM.IsLrcSyncMode = true">
+                                            Ver versos interactivos
+                                        </button>
+                                    }
+                                </div>
+                                <textarea class="kaki-input" rows="8" @bind="VM.MetadataVM.EditLrcRaw" placeholder="Pega aquí la letra de la canción (un verso por línea)..."></textarea>
 
-                        <!-- Action Buttons -->
-                        <div style="display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap;">
-                            <div style="display: flex; gap: 8px;">
-                                <button class="kaki-btn-chip" @onclick="() => VM.MetadataVM.AdjustOffset(-0.5)">-0.5s</button>
-                                <button class="kaki-btn-chip" @onclick="() => VM.MetadataVM.AdjustOffset(0.5)">+0.5s</button>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                                    <div style="font-size: 11px; color: var(--app-text-subtle);">
+                                        Estado: <span style="color: var(--app-accent); font-weight: 600;">@VM.MetadataVM.LyricsStatusText</span>
+                                    </div>
+                                    <button class="kaki-btn-primary" @onclick="StartLrcSyncAndPlayTrackAsync">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                                        <span>Comenzar a Marcar Tiempos</span>
+                                    </button>
+                                </div>
                             </div>
+                        }
+                        else
+                        {
+                            <!-- STEP 2: Interactive Sync Workspace with Big Stamp Button -->
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
+                                    <span style="font-size: 11px; color: var(--app-text-subtle);">
+                                        Presiona <strong>Marcar Tiempo</strong> al comenzar cada verso:
+                                    </span>
+                                    <div style="display: flex; gap: 6px; align-items: center;">
+                                        <button class="kaki-btn-chip" style="font-size: 11px; padding: 2px 8px;" @onclick="() => VM.MetadataVM.BackToLrcRaw()">
+                                            Editar texto plano
+                                        </button>
+                                        <button class="kaki-btn-chip" style="font-size: 11px; padding: 2px 8px;" @onclick="() => VM.MetadataVM.AdjustOffset(-0.5)">-0.5s</button>
+                                        <button class="kaki-btn-chip" style="font-size: 11px; padding: 2px 8px;" @onclick="() => VM.MetadataVM.AdjustOffset(0.5)">+0.5s</button>
+                                    </div>
+                                </div>
 
+                                <!-- Verses List -->
+                                <div style="background: var(--app-surface-elevated); border: 1px solid var(--app-border); border-radius: 14px; max-height: 250px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
+                                    @for (int i = 0; i < VM.MetadataVM.LrcSyncLines.Count; i++)
+                                    {
+                                        int lineIdx = i;
+                                        var line = VM.MetadataVM.LrcSyncLines[lineIdx];
+                                        bool isSelected = VM.MetadataVM.LrcSyncSelectedIndex == lineIdx;
+                                        <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; cursor: pointer; transition: background 0.15s ease; @(isSelected ? "background: var(--app-accent-surface); border: 1px solid var(--app-accent);" : "background: rgba(255,255,255,0.02); border: 1px solid transparent;")"
+                                             @onclick="() => OnLrcLineClicked(line, lineIdx)">
+                                            
+                                            <!-- Timestamp Badge -->
+                                            <span style="font-family: monospace; font-size: 11px; font-weight: 700; color: @(line.Timestamp > TimeSpan.Zero ? "var(--app-accent-text)" : "var(--app-text-muted)"); background: @(line.Timestamp > TimeSpan.Zero ? "var(--app-accent-container)" : "rgba(255,255,255,0.06)"); padding: 2px 6px; border-radius: 6px; flex-shrink: 0;">
+                                                @line.TimestampFormatted
+                                            </span>
+
+                                            <!-- Verse Text -->
+                                            <span style="flex: 1; font-size: 13px; font-weight: @(isSelected ? "700" : "400"); color: @(isSelected ? "#FFFFFF" : "var(--app-text-secondary)"); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                @line.Text
+                                            </span>
+
+                                            <!-- Single Line Stamp Icon Button -->
+                                            <button class="kaki-icon-btn" style="width: 28px; height: 28px; color: var(--app-accent);"
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="() => OnStampSingleLine(line, lineIdx)" title="Establecer tiempo actual aquí">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z"/></svg>
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+
+                                <!-- Big Prominent Stamping Button (Desktop & Mobile Parity) -->
+                                <button class="kaki-btn-primary" style="height: 48px; border-radius: 24px; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; box-shadow: 0 4px 16px rgba(187, 134, 252, 0.4);"
+                                        @onclick="OnStampCurrentLine">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z"/></svg>
+                                    <span>MARCAR TIEMPO ACTUAL EN ESTA LÍNEA (TAP)</span>
+                                </button>
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(VM.MetadataVM.StatusMessage))
+                        {
+                            <div style="font-size: 12px; font-weight: 600; color: var(--app-secondary); margin-top: 2px;">
+                                @VM.MetadataVM.StatusMessage
+                            </div>
+                        }
+
+                        <!-- Action Buttons Footer -->
+                        <div style="display: flex; gap: 10px; justify-content: space-between; margin-top: 6px;">
+                            <button class="kaki-btn-secondary" @onclick="() => VM.IsMetadataEditorOpen = false">Cerrar</button>
                             <button class="kaki-btn-primary" @onclick="SaveLrcAsync">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
-                                <span>Guardar Archivo .LRC</span>
+                                <span>Guardar Letra y Generar LRC</span>
                             </button>
                         </div>
                     </div>
@@ -880,7 +1041,7 @@
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
                             </div>
                             <div style="flex: 1; font-size: 14px; font-weight: 600;">@pl.Name</div>
-                            <span style="font-size: 12px; color: var(--app-text-subtle);">@pl.Tracks.Count pistas</span>
+                            <span style="font-size: 12px; color: var(--app-text-subtle);">@pl.TrackCountFormatted</span>
                         </div>
                     }
 
@@ -924,6 +1085,7 @@
 
 @code {
     private bool _isLrcTabActive = false;
+    private bool _isSongPickerOpen = false;
     private string _newPlaylistTitle = string.Empty;
     private string _newPlaylistDescription = string.Empty;
     private readonly HashSet<string> _loadedViews = new(StringComparer.OrdinalIgnoreCase) { "Home" };
@@ -933,6 +1095,12 @@
         VM.PropertyChanged += OnVmPropertyChanged;
         VM.SettingsVM.PropertyChanged += OnVmPropertyChanged;
         VM.LyricLineChanged += OnLyricLineChanged;
+        VM.DataRefreshed += OnDataRefreshed;
+    }
+
+    private void OnDataRefreshed(object? sender, EventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
     }
 
     private async void OnLyricLineChanged(object? sender, int lineIndex)
@@ -963,8 +1131,36 @@
 
     private bool IsViewActive(string viewName)
     {
-        if (VM.CurrentView == null) return viewName == "Home";
+        if (VM.CurrentView == null) return viewName.Equals("Home", StringComparison.OrdinalIgnoreCase);
         string currentStr = VM.CurrentView.ToString() ?? string.Empty;
+
+        if (viewName.Equals("Home", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("Home", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("Songs", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("Songs", StringComparison.OrdinalIgnoreCase) || currentStr.Contains("Library", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("Albums", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("Albums", StringComparison.OrdinalIgnoreCase) && !currentStr.Contains("AlbumDetail", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("Artists", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("Artists", StringComparison.OrdinalIgnoreCase) && !currentStr.Contains("ArtistDetail", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("Playlists", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("Playlists", StringComparison.OrdinalIgnoreCase) && !currentStr.Contains("PlaylistDetail", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("Equalizer", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("Equalizer", StringComparison.OrdinalIgnoreCase) || currentStr.Contains("Eq", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("AlbumDetail", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("AlbumDetail", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("ArtistDetail", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("ArtistDetail", StringComparison.OrdinalIgnoreCase);
+
+        if (viewName.Equals("PlaylistDetail", StringComparison.OrdinalIgnoreCase))
+            return currentStr.Contains("PlaylistDetail", StringComparison.OrdinalIgnoreCase);
+
         return currentStr.Contains(viewName, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -985,12 +1181,7 @@
 
     private bool IsTabActive(string tabName)
     {
-        if (VM.CurrentView == null) return tabName == "Home";
-        string currentStr = VM.CurrentView.ToString() ?? string.Empty;
-        if (currentStr.Contains("AlbumDetail", StringComparison.OrdinalIgnoreCase) && tabName == "Albums") return true;
-        if (currentStr.Contains("ArtistDetail", StringComparison.OrdinalIgnoreCase) && tabName == "Artists") return true;
-        if (currentStr.Contains("PlaylistDetail", StringComparison.OrdinalIgnoreCase) && tabName == "Playlists") return true;
-        return currentStr.Contains(tabName, StringComparison.OrdinalIgnoreCase);
+        return IsViewActive(tabName);
     }
 
     private void SwitchView(string viewName)
@@ -1053,11 +1244,61 @@
         }
     }
 
-    private void SaveQueueAsPlaylist()
+    private async Task ToggleAudioForSelectedTrackAsync()
+    {
+        if (VM.MetadataVM.SelectedTrack != null && VM.CurrentTrack?.FilePath != VM.MetadataVM.SelectedTrack.FilePath)
+        {
+            await VM.PlayTrackAsync(VM.MetadataVM.SelectedTrack);
+        }
+        else
+        {
+            VM.PlayPauseCommand.Execute(null);
+        }
+    }
+
+    private async Task StartLrcSyncAndPlayTrackAsync()
+    {
+        VM.MetadataVM.StartLrcSync();
+        if (VM.MetadataVM.SelectedTrack != null)
+        {
+            if (VM.CurrentTrack?.FilePath != VM.MetadataVM.SelectedTrack.FilePath)
+            {
+                await VM.PlayTrackAsync(VM.MetadataVM.SelectedTrack);
+            }
+            else if (!VM.IsPlaying)
+            {
+                await VM.AudioEngine.PlayAsync();
+            }
+        }
+    }
+
+    private void OnLrcLineClicked(LrcLine line, int index)
+    {
+        VM.MetadataVM.LrcSyncSelectedIndex = index;
+        if (line.Timestamp > TimeSpan.Zero)
+        {
+            VM.AudioEngine.SetPosition(line.Timestamp);
+            VM.CurrentPositionSeconds = line.Timestamp.TotalSeconds;
+        }
+    }
+
+    private void OnStampSingleLine(LrcLine line, int index)
+    {
+        VM.MetadataVM.LrcSyncSelectedIndex = index;
+        VM.MetadataVM.StampSingleLine(line, TimeSpan.FromSeconds(VM.CurrentPositionSeconds));
+    }
+
+    private void OnStampCurrentLine()
+    {
+        VM.MetadataVM.StampCurrentLine(TimeSpan.FromSeconds(VM.CurrentPositionSeconds));
+    }
+
+    private async Task SaveQueueAsPlaylist()
     {
         if (VM.CurrentQueue.Count > 0)
         {
             VM.TracksToAddToPlaylist = VM.CurrentQueue.ToList();
+            await VM.LoadGlobalPlaylistsAsync();
             VM.IsAddToPlaylistOpen = true;
         }
     }
@@ -1065,13 +1306,11 @@
     private async Task SaveMetadataAsync()
     {
         await VM.MetadataVM.SaveMetadataAsync();
-        VM.IsMetadataEditorOpen = false;
     }
 
     private async Task SaveLrcAsync()
     {
         await VM.MetadataVM.SaveLrcAsync();
-        VM.IsMetadataEditorOpen = false;
     }
 
     private async Task PickMusicFolderAsync()
@@ -1127,5 +1366,6 @@
         VM.PropertyChanged -= OnVmPropertyChanged;
         VM.SettingsVM.PropertyChanged -= OnVmPropertyChanged;
         VM.LyricLineChanged -= OnLyricLineChanged;
+        VM.DataRefreshed -= OnDataRefreshed;
     }
 }

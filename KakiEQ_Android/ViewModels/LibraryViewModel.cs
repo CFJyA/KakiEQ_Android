@@ -108,6 +108,42 @@ namespace KakiEQ_Android.ViewModels
         public int TotalTracksCount => FilteredTracks.Count;
         public string TotalTracksCountFormatted => $"{FilteredTracks.Count} canciones";
 
+        public void UpdateTrackInRealTime(Track updatedTrack)
+        {
+            if (updatedTrack == null) return;
+            var matchCache = _allTracksCache.FirstOrDefault(t => t.Id == updatedTrack.Id || (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(updatedTrack.FilePath, StringComparison.OrdinalIgnoreCase)));
+            if (matchCache != null)
+            {
+                matchCache.Title = updatedTrack.Title;
+                matchCache.Artist = updatedTrack.Artist;
+                matchCache.Album = updatedTrack.Album;
+                matchCache.Genre = updatedTrack.Genre;
+                matchCache.Year = updatedTrack.Year;
+                matchCache.TrackNumber = updatedTrack.TrackNumber;
+                if (!string.IsNullOrEmpty(updatedTrack.CoverImagePath))
+                {
+                    matchCache.CoverImagePath = updatedTrack.CoverImagePath;
+                }
+            }
+
+            var matchFiltered = FilteredTracks.FirstOrDefault(t => t.Id == updatedTrack.Id || (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(updatedTrack.FilePath, StringComparison.OrdinalIgnoreCase)));
+            if (matchFiltered != null)
+            {
+                matchFiltered.Title = updatedTrack.Title;
+                matchFiltered.Artist = updatedTrack.Artist;
+                matchFiltered.Album = updatedTrack.Album;
+                matchFiltered.Genre = updatedTrack.Genre;
+                matchFiltered.Year = updatedTrack.Year;
+                matchFiltered.TrackNumber = updatedTrack.TrackNumber;
+                if (!string.IsNullOrEmpty(updatedTrack.CoverImagePath))
+                {
+                    matchFiltered.CoverImagePath = updatedTrack.CoverImagePath;
+                }
+            }
+
+            OnPropertyChanged(nameof(FilteredTracks));
+        }
+
         private void ShuffleAll()
         {
             if (!_allTracksCache.Any()) return;

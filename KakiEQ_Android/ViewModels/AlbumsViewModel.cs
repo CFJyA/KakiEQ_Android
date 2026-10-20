@@ -46,56 +46,57 @@ namespace KakiEQ_Android.ViewModels
             if (!force && _allAlbums.Count > 0 && Albums.Count > 0)
                 return;
 
-            var tracks = await _dbService.GetAllTracksAsync(force);
-
-            var uniqueAlbums = new List<AlbumItem>();
-            var albumGroups = tracks
-                .Where(t => !string.IsNullOrWhiteSpace(t.Album))
-                .GroupBy(t => t.Album.Trim(), StringComparer.OrdinalIgnoreCase);
-
-            foreach (var group in albumGroups)
+            var uniqueAlbums = await Task.Run(async () =>
             {
-                var allArtists = group.SelectMany(t => ArtistHelper.SplitArtists(t.Artist)).ToList();
+                var tracks = await _dbService.GetAllTracksAsync(force);
+                var albums = new List<AlbumItem>();
+                var albumGroups = tracks
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Album))
+                    .GroupBy(t => t.Album.Trim(), StringComparer.OrdinalIgnoreCase);
 
-                string dominantArtist = allArtists
-                    .GroupBy(a => a, StringComparer.OrdinalIgnoreCase)
-                    .OrderByDescending(ag => ag.Count())
-                    .FirstOrDefault()?.Key
-                    ?? group.FirstOrDefault()?.Artist
-                    ?? "Desconocido";
-
-                var matchingTracks = group.Where(t => ArtistHelper.TrackHasArtist(t, dominantArtist)).ToList();
-                var otherTracks = group.Where(t => !ArtistHelper.TrackHasArtist(t, dominantArtist)).ToList();
-
-                var coverPath = matchingTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath
-                             ?? group.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
-
-                uniqueAlbums.Add(new AlbumItem
+                foreach (var group in albumGroups)
                 {
-                    Title = group.Key,
-                    Artist = dominantArtist,
-                    CoverImagePath = coverPath,
-                    DominantColorHex = ColorHelper.DefaultAccent
-                });
+                    var allArtists = group.SelectMany(t => ArtistHelper.SplitArtists(t.Artist)).ToList();
 
-                if (otherTracks.Count > 0)
-                {
-                    var otherGroups = otherTracks.GroupBy(t => ArtistHelper.SplitArtists(t.Artist).FirstOrDefault() ?? t.Artist.Trim(), StringComparer.OrdinalIgnoreCase);
-                    foreach (var og in otherGroups)
+                    string dominantArtist = allArtists
+                        .GroupBy(a => a, StringComparer.OrdinalIgnoreCase)
+                        .OrderByDescending(ag => ag.Count())
+                        .FirstOrDefault()?.Key
+                        ?? group.FirstOrDefault()?.Artist
+                        ?? "Desconocido";
+
+                    var matchingTracks = group.Where(t => ArtistHelper.TrackHasArtist(t, dominantArtist)).ToList();
+                    var otherTracks = group.Where(t => !ArtistHelper.TrackHasArtist(t, dominantArtist)).ToList();
+
+                    var coverPath = matchingTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath
+                                 ?? group.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
+
+                    albums.Add(new AlbumItem
                     {
-                        var otherCover = og.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
-                        uniqueAlbums.Add(new AlbumItem
+                        Title = group.Key,
+                        Artist = dominantArtist,
+                        CoverImagePath = coverPath,
+                        DominantColorHex = ColorHelper.DefaultAccent
+                    });
+
+                    if (otherTracks.Count > 0)
+                    {
+                        var otherGroups = otherTracks.GroupBy(t => ArtistHelper.SplitArtists(t.Artist).FirstOrDefault() ?? t.Artist.Trim(), StringComparer.OrdinalIgnoreCase);
+                        foreach (var og in otherGroups)
                         {
-                            Title = group.Key,
-                            Artist = og.Key,
-                            CoverImagePath = otherCover,
-                            DominantColorHex = ColorHelper.DefaultAccent
-                        });
+                            var otherCover = og.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
+                            albums.Add(new AlbumItem
+                            {
+                                Title = group.Key,
+                                Artist = og.Key,
+                                CoverImagePath = otherCover,
+                                DominantColorHex = ColorHelper.DefaultAccent
+                            });
+                        }
                     }
                 }
-            }
-
-            uniqueAlbums = uniqueAlbums.OrderBy(a => a.Title).ToList();
+                return albums.OrderBy(a => a.Title).ToList();
+            });
 
             RunOnUIThread(() =>
             {

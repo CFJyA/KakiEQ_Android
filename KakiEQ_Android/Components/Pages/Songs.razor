@@ -122,6 +122,7 @@
 
     protected override void OnInitialized()
     {
+        VM.DataRefreshed += OnDataRefreshed;
         VM.PropertyChanged += OnVmPropertyChanged;
         VM.LibraryVM.PropertyChanged += OnLibraryVmPropertyChanged;
         if (VM.LibraryVM.FilteredTracks.Count == 0)
@@ -182,8 +183,14 @@
         VM.IsTrackMenuOpen = true;
     }
 
-    public void Dispose()
+        private void OnDataRefreshed(object? sender, EventArgs e)
     {
+        InvokeAsync(StateHasChanged);
+    }
+
+public void Dispose()
+    {
+        VM.DataRefreshed -= OnDataRefreshed;
         VM.PropertyChanged -= OnVmPropertyChanged;
         VM.LibraryVM.PropertyChanged -= OnLibraryVmPropertyChanged;
     }

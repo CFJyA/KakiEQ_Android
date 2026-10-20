@@ -1,4 +1,9 @@
 /* Kaki EQ Material 3 - Modern Mobile & Desktop Styling */
+/* Hide default unhandled error bar completely */
+#blazor-error-ui {
+    display: none !important;
+}
+
 :root, [data-theme="dark"] {
     --app-bg: #121212;
     --app-surface: #181818;
@@ -761,6 +766,7 @@ html, body {
 
 /* Lyrics Display */
 .lyrics-scroll-container {
+    position: relative;
     width: 100%;
     height: 100%;
     overflow-y: auto;
