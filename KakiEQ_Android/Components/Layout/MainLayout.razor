@@ -514,6 +514,19 @@
                     </button>
                 </div>
 
+                @if (!VM.HasAllFilesAccess)
+                {
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: rgba(255, 183, 77, 0.12); border: 1px solid rgba(255, 183, 77, 0.45); border-radius: 12px; padding: 9px 12px; margin-bottom: 12px;">
+                        <div style="flex: 1; min-width: 180px; font-size: 11px; color: #FFD580; line-height: 1.35;">
+                            Activa <b>administrar todos los archivos</b> para guardar etiquetas, portadas y letras en tus pistas.
+                        </div>
+                        <button class="kaki-btn-chip" style="border-color: #FFB74D; color: #FFB74D; font-size: 11px; font-weight: 700;"
+                                @onclick="() => VM.RequestAllFilesAccessPermission()">
+                            Activar permiso
+                        </button>
+                    </div>
+                }
+
                 <!-- Mode Selector (Canción | Álbum (Lote) | LRC Sync) -->
                 <div class="kaki-filter-pills" style="margin-bottom: 12px;">
                     <button class="kaki-pill @(!_isLrcTabActive && !VM.MetadataVM.IsAlbumMode ? "active" : "")"
@@ -801,6 +814,20 @@
                             <button class="kaki-btn-chip" @onclick="() => VM.SettingsVM.RescanCommand.Execute(null)">Re-escanear</button>
                         </div>
                     </div>
+
+                    @if (!VM.HasAllFilesAccess)
+                    {
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: rgba(255, 183, 77, 0.12); border: 1px solid rgba(255, 183, 77, 0.45); border-radius: 16px; padding: 12px 14px;">
+                            <div style="flex: 1; min-width: 180px;">
+                                <div style="font-size: 13px; font-weight: 700; color: #FFB74D;">Permiso para modificar archivos</div>
+                                <div style="font-size: 11px; color: var(--app-text-secondary); margin-top: 2px;">Necesario para escribir metadatos, portadas y .LRC directamente en tu música.</div>
+                            </div>
+                            <button class="kaki-btn-chip" style="border-color: #FFB74D; color: #FFB74D; font-weight: 700;"
+                                    @onclick="() => VM.RequestAllFilesAccessPermission()">
+                                Permitir ahora
+                            </button>
+                        </div>
+                    }
 
                     <div style="display: flex; align-items: center; justify-content: space-between;">
                         <div>

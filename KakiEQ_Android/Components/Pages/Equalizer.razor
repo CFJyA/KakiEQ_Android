@@ -125,20 +125,20 @@
     </div>
 
     <!-- Quick Tone Enhancements Cards -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 24px;">
-        <div class="kaki-card" style="padding: 12px; cursor: pointer;" @onclick="() => { VM.EqVM.EnhanceBass(); _ = RenderCanvasAsync(); }">
-            <div style="font-size: 12px; font-weight: 700; color: var(--app-accent);">Refuerzo Bajos</div>
-            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+6 dB en 32Hz-125Hz</div>
+    <div class="kaki-grid" style="margin-bottom: 24px;">
+        <div class="kaki-card" style="padding: 10px; cursor: pointer;" @onclick="() => { VM.EqVM.EnhanceBass(); _ = RenderCanvasAsync(); }">
+            <div style="font-size: 11.5px; font-weight: 700; color: var(--app-accent);">Refuerzo Bajos</div>
+            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+6 dB · 32-125Hz</div>
         </div>
 
-        <div class="kaki-card" style="padding: 12px; cursor: pointer;" @onclick="() => { VM.EqVM.EnhanceVocal(); _ = RenderCanvasAsync(); }">
-            <div style="font-size: 12px; font-weight: 700; color: var(--app-secondary);">Claridad Vocal</div>
-            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+4 dB en 1kHz-4kHz</div>
+        <div class="kaki-card" style="padding: 10px; cursor: pointer;" @onclick="() => { VM.EqVM.EnhanceVocal(); _ = RenderCanvasAsync(); }">
+            <div style="font-size: 11.5px; font-weight: 700; color: var(--app-secondary);">Claridad Vocal</div>
+            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+4 dB · 1-4kHz</div>
         </div>
 
-        <div class="kaki-card" style="padding: 12px; cursor: pointer;" @onclick="() => { VM.EqVM.EnhanceTreble(); _ = RenderCanvasAsync(); }">
-            <div style="font-size: 12px; font-weight: 700; color: #FFB74D;">Brillo & Aire</div>
-            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+5 dB en 8kHz-16kHz</div>
+        <div class="kaki-card" style="padding: 10px; cursor: pointer;" @onclick="() => { VM.EqVM.EnhanceTreble(); _ = RenderCanvasAsync(); }">
+            <div style="font-size: 11.5px; font-weight: 700; color: #FFB74D;">Brillo & Aire</div>
+            <div style="font-size: 10px; color: var(--app-text-subtle); margin-top: 2px;">+5 dB · 8-16kHz</div>
         </div>
     </div>
 </div>

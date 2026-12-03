@@ -24,12 +24,26 @@ namespace KakiEQ_Android
     public class MainActivity : MauiAppCompatActivity
     {
         private const int PermissionRequestCode = 101;
+        public static MainActivity? Current { get; private set; }
+        private bool _askedAllFilesAccessThisLaunch = false;
 
         protected override void OnCreate(Bundle? savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
-            RequestStoragePermissions();
+            Current = this;
+            bool requestedRuntime = RequestStoragePermissions();
+            if (!requestedRuntime)
+            {
+                ScheduleAllFilesAccessPromptIfMissing();
+            }
             HandleIntent(Intent);
+        }
+
+        protected override void OnResume()
+        {
+            base.OnResume();
+            Current = this;
+            MainViewModel.Instance?.RefreshStoragePermissionState();
         }
 
         protected override void OnNewIntent(Intent? intent)
@@ -38,7 +52,66 @@ namespace KakiEQ_Android
             HandleIntent(intent);
         }
 
-        private void RequestStoragePermissions()
+        public static bool HasAllFilesAccessPermission()
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30))
+                return true;
+
+            try { return global::Android.OS.Environment.IsExternalStorageManager; }
+            catch { return true; }
+        }
+
+        public void OpenAllFilesAccessSettings()
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30))
+                return;
+
+            RunOnUiThread(() =>
+            {
+                try
+                {
+                    var uri = global::Android.Net.Uri.Parse($"package:{PackageName}");
+                    var intent = new Intent(global::Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, uri);
+                    StartActivity(intent);
+                }
+                catch
+                {
+                    try
+                    {
+                        var fallback = new Intent(global::Android.Provider.Settings.ActionManageAllFilesAccessPermission);
+                        StartActivity(fallback);
+                    }
+                    catch { }
+                }
+            });
+        }
+
+        private void ScheduleAllFilesAccessPromptIfMissing()
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30) || HasAllFilesAccessPermission() || _askedAllFilesAccessThisLaunch)
+                return;
+
+            _askedAllFilesAccessThisLaunch = true;
+            Window?.DecorView?.PostDelayed(() =>
+            {
+                try
+                {
+                    if (IsFinishing || IsDestroyed || HasAllFilesAccessPermission())
+                        return;
+
+                    new AlertDialog.Builder(this)
+                        .SetTitle("Permitir modificar archivos")
+                        ?.SetMessage("Para editar etiquetas, portadas y letras .LRC dentro de tus pistas de música, activa \"Permitir acceso para administrar todos los archivos\" para Kaki EQ.")
+                        ?.SetCancelable(true)
+                        ?.SetPositiveButton("Activar ahora", (_, _) => OpenAllFilesAccessSettings())
+                        ?.SetNegativeButton("Más tarde", (_, _) => { })
+                        ?.Show();
+                }
+                catch { }
+            }, 350);
+        }
+
+        private bool RequestStoragePermissions()
         {
             var permissions = new System.Collections.Generic.List<string>();
 
@@ -68,7 +141,9 @@ namespace KakiEQ_Android
             if (permissions.Count > 0)
             {
                 ActivityCompat.RequestPermissions(this, permissions.ToArray(), PermissionRequestCode);
+                return true;
             }
+            return false;
         }
 
         public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
@@ -76,6 +151,9 @@ namespace KakiEQ_Android
             base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
             if (requestCode == PermissionRequestCode)
             {
+                MainViewModel.Instance?.RefreshStoragePermissionState();
+                ScheduleAllFilesAccessPromptIfMissing();
+
                 _ = Task.Run(async () =>
                 {
                     try

@@ -16,18 +16,18 @@
 
     <div class="kaki-grid" style="padding-bottom: 16px;">
         <!-- Create New Card -->
-        <div class="kaki-card" style="padding: 10px; border: 1.5px dashed var(--app-border); align-items: center; justify-content: center; text-align: center; min-height: 150px;"
+        <div class="kaki-card" style="padding: 8px; border: 1.5px dashed var(--app-border); align-items: center; justify-content: center; text-align: center; min-height: 130px;"
              @onclick="() => VM.IsCreatePlaylistOpen = true">
-            <div style="width: 44px; height: 44px; border-radius: 22px; background: var(--app-accent-surface); color: var(--app-accent); display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <div style="width: 40px; height: 40px; border-radius: 20px; background: var(--app-accent-surface); color: var(--app-accent); display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
             </div>
             <div class="kaki-card-title">Crear Playlist</div>
-            <div class="kaki-card-sub">Organiza tu colección</div>
+            <div class="kaki-card-sub">Organiza tu música</div>
         </div>
 
         @foreach (var pl in VM.PlaylistsVM.Playlists)
         {
-            <div @key="pl.Name" class="kaki-card" style="padding: 9px;" @onclick="() => VM.OpenPlaylistDetail(pl)">
+            <div @key="pl.Name" class="kaki-card" style="padding: 7px;" @onclick="() => VM.OpenPlaylistDetail(pl)">
                 <div class="kaki-card-img-wrapper">
                     @if (!string.IsNullOrEmpty(pl.CoverCardUrl))
                     {
@@ -35,17 +35,17 @@
                     }
                     else
                     {
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
                     }
                 </div>
-                <div style="display: flex; align-items: center; gap: 6px;">
+                <div style="display: flex; align-items: center; gap: 4px; min-width: 0;">
                     @if (pl.IsKronatlPlaylist)
                     {
-                        <span class="release-badge" style="font-size: 9px; background: rgba(255,167,38,0.16); color: #FFB74D; border-color: rgba(255,167,38,0.4);">KRONATL</span>
+                        <span class="release-badge" style="font-size: 8px; padding: 1px 4px; background: rgba(255,167,38,0.16); color: #FFB74D; border-color: rgba(255,167,38,0.4); flex-shrink: 0;">KRONATL</span>
                     }
-                    <div class="kaki-card-title" style="flex: 1;">@pl.Name</div>
+                    <div class="kaki-card-title" style="flex: 1; min-width: 0;">@pl.Name</div>
                 </div>
-                <div class="kaki-card-sub">@pl.TrackCount canciones</div>
+                <div class="kaki-card-sub">@(pl.TrackCount == 1 ? "1 canción" : $"{pl.TrackCount} canciones")</div>
             </div>
         }
     </div>

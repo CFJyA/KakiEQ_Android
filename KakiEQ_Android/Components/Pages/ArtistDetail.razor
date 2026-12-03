@@ -5,49 +5,49 @@
 @if (VM.ArtistDetailVM != null)
 {
     <div class="p-3">
-        <!-- Header Card -->
-        <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-            <button class="kaki-icon-btn" @onclick="() => VM.GoBack()" style="margin-bottom: auto;" title="Regresar">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        <!-- Aligned Mobile-First Header -->
+        <div class="kaki-detail-topbar">
+            <button class="kaki-icon-btn kaki-back-btn" @onclick="() => VM.GoBack()" title="Regresar">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             </button>
+            <span class="release-badge">@VM.ArtistDetailVM.Genre</span>
+        </div>
 
-            <div style="position: relative; width: clamp(88px, 24vw, 124px); height: clamp(88px, 24vw, 124px); flex-shrink: 0;">
-                <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--app-cover-placeholder-bg); border: 2px solid var(--app-accent); box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
-                    @if (!string.IsNullOrEmpty(VM.ArtistDetailVM.BannerCardUrl))
-                    {
-                        <img src="@VM.ArtistDetailVM.BannerCardUrl" style="width: 100%; height: 100%; object-fit: cover;" />
-                    }
-                    else
-                    {
-                        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-                        </div>
-                    }
-                </div>
+        <div class="kaki-detail-hero">
+            <div class="kaki-detail-art circle">
+                @if (!string.IsNullOrEmpty(VM.ArtistDetailVM.BannerCardUrl))
+                {
+                    <img src="@VM.ArtistDetailVM.BannerCardUrl" alt="@VM.ArtistDetailVM.ArtistName" />
+                }
+                else
+                {
+                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;">
+                        <svg width="42" height="42" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    </div>
+                }
                 <button class="kaki-icon-btn"
-                        style="position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; border-radius: 17px; background: var(--app-accent); color: #121212;"
+                        style="position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 15px; background: var(--app-accent); color: #121212; box-shadow: 0 2px 8px rgba(0,0,0,0.45);"
                         @onclick="() => VM.ArtistDetailVM.PickAndSaveArtistPhotoAsync()" title="Cambiar foto del artista">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
                 </button>
             </div>
 
-            <div style="flex: 1; min-width: 180px;">
-                <div style="font-size: 11px; font-weight: 700; color: var(--app-accent); text-transform: uppercase;">@VM.ArtistDetailVM.Genre</div>
-                <h2 style="font-size: 24px; font-weight: 800; margin: 2px 0 4px 0;">@VM.ArtistDetailVM.ArtistName</h2>
-                <div style="font-size: 12px; color: var(--app-text-subtle);">
-                    @VM.ArtistDetailVM.TotalAlbums álbumes • @VM.ArtistDetailVM.TotalSongs canciones • @VM.ArtistDetailVM.TotalLength
-                </div>
-
-                <div style="display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;">
-                    <button class="kaki-btn-primary" @onclick="() => VM.ArtistDetailVM.PlayAllArtistCommand.Execute(null)">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                        <span>Reproducir Todo</span>
-                    </button>
-                    <button class="kaki-btn-secondary" @onclick="() => VM.PromptAddMultipleTracksToPlaylist(VM.ArtistDetailVM.Tracks.ToList())">
-                        Añadir Todo a Playlist
-                    </button>
+            <div class="kaki-detail-meta">
+                <h2>@VM.ArtistDetailVM.ArtistName</h2>
+                <div style="font-size: 12px; color: var(--app-text-subtle); margin-top: 2px;">
+                    @(VM.ArtistDetailVM.TotalAlbums == 1 ? "1 álbum" : $"{VM.ArtistDetailVM.TotalAlbums} álbumes") • @(VM.ArtistDetailVM.TotalSongs == 1 ? "1 canción" : $"{VM.ArtistDetailVM.TotalSongs} canciones") • @VM.ArtistDetailVM.TotalLength
                 </div>
             </div>
+        </div>
+
+        <div class="kaki-detail-actions">
+            <button class="kaki-btn-primary" style="padding: 9px 16px; font-size: 13px;" @onclick="() => VM.ArtistDetailVM.PlayAllArtistCommand.Execute(null)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <span>Reproducir Todo</span>
+            </button>
+            <button class="kaki-btn-secondary" style="padding: 9px 15px; font-size: 13px;" @onclick="() => VM.PromptAddMultipleTracksToPlaylist(VM.ArtistDetailVM.Tracks.ToList())">
+                Añadir a Playlist
+            </button>
         </div>
 
         <!-- Album Switcher Carousel -->
@@ -60,8 +60,8 @@
                 @foreach (var alb in VM.ArtistDetailVM.Albums)
                 {
                     bool isSel = ReferenceEquals(alb, VM.ArtistDetailVM.SelectedAlbum);
-                    <div class="kaki-card"
-                         style="width: 138px; flex-shrink: 0; padding: 10px; border-color: @(isSel ? "var(--app-accent)" : "var(--app-border)"); background: @(isSel ? "var(--app-accent-surface)" : "var(--app-card-bg)");"
+                    <div @key='alb.Title + "|" + alb.Artist' class="kaki-card"
+                         style="padding: 7px; border-color: @(isSel ? "var(--app-accent)" : "var(--app-border)"); background: @(isSel ? "var(--app-accent-surface)" : "var(--app-card-bg)");"
                          @onclick="() => VM.ArtistDetailVM.SelectedAlbum = alb">
                         <div class="kaki-card-img-wrapper">
                             @if (!string.IsNullOrEmpty(alb.CoverCardUrl))

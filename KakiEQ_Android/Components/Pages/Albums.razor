@@ -39,7 +39,7 @@
     <div class="kaki-grid" style="padding-bottom: 12px;">
         @foreach (var album in VM.AlbumsVM.Albums.Take(_displayLimit))
         {
-            <div @key='album.Title + "|" + album.Artist' class="kaki-card" style="padding: 9px;" @onclick="() => VM.OpenAlbumDetail(album)">
+            <div @key='album.Title + "|" + album.Artist' class="kaki-card" style="padding: 7px;" @onclick="() => VM.OpenAlbumDetail(album)">
                 <div class="kaki-card-img-wrapper">
                     @if (!string.IsNullOrEmpty(album.CoverCardUrl))
                     {
@@ -74,7 +74,7 @@
 </div>
 
 @code {
-    private int _displayLimit = 24;
+    private int _displayLimit = 27;
     private DotNetObjectReference<Albums>? _dotNetRef;
 
     protected override void OnInitialized()

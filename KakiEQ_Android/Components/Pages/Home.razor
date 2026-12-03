@@ -83,7 +83,7 @@
         <div class="kaki-carousel" style="margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.HistoryTracks)
             {
-                <div @key='"h_" + track.FilePath' class="kaki-card" style="padding: 9px;" @onclick="() => PlayFromList(track, VM.HomeVM.HistoryTracks)">
+                <div @key='"h_" + track.FilePath' class="kaki-card" style="padding: 7px;" @onclick="() => PlayFromList(track, VM.HomeVM.HistoryTracks)">
                     <div class="kaki-card-img-wrapper">
                         @if (!string.IsNullOrEmpty(track.CoverCardUrl))
                         {
@@ -111,7 +111,7 @@
         <div class="kaki-carousel" style="margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.FavoriteTracks)
             {
-                <div @key='"f_" + track.FilePath' class="kaki-card" style="padding: 9px;" @onclick="() => PlayFromList(track, VM.HomeVM.FavoriteTracks)">
+                <div @key='"f_" + track.FilePath' class="kaki-card" style="padding: 7px;" @onclick="() => PlayFromList(track, VM.HomeVM.FavoriteTracks)">
                     <div class="kaki-card-img-wrapper">
                         @if (!string.IsNullOrEmpty(track.CoverCardUrl))
                         {
@@ -138,7 +138,7 @@
         <div class="kaki-grid" style="margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.SuggestedTracks.Take(12))
             {
-                <div @key='"s_" + track.FilePath' class="kaki-card" style="padding: 9px;" @onclick="() => PlayFromList(track, VM.HomeVM.SuggestedTracks)">
+                <div @key='"s_" + track.FilePath' class="kaki-card" style="padding: 7px;" @onclick="() => PlayFromList(track, VM.HomeVM.SuggestedTracks)">
                     <div class="kaki-card-img-wrapper">
                         @if (!string.IsNullOrEmpty(track.CoverCardUrl))
                         {

@@ -737,8 +737,32 @@ namespace KakiEQ_Android.ViewModels
 #endif
         }
 
+        private bool _hasAllFilesAccess = true;
+        public bool HasAllFilesAccess
+        {
+            get => _hasAllFilesAccess;
+            private set { if (_hasAllFilesAccess != value) { _hasAllFilesAccess = value; OnPropertyChanged(); } }
+        }
+
+        public void RefreshStoragePermissionState()
+        {
+#if ANDROID
+            HasAllFilesAccess = MainActivity.HasAllFilesAccessPermission();
+#else
+            HasAllFilesAccess = true;
+#endif
+        }
+
+        public void RequestAllFilesAccessPermission()
+        {
+#if ANDROID
+            MainActivity.Current?.OpenAllFilesAccessSettings();
+#endif
+        }
+
         private async Task InitializeBackgroundStartupAsync(AppSettings initialSettings)
         {
+            RefreshStoragePermissionState();
             await LoadGlobalPlaylistsAsync();
             var tracks = await _dbService.GetAllTracksAsync();
             if (tracks.Count == 0 && HasAudioReadPermission())

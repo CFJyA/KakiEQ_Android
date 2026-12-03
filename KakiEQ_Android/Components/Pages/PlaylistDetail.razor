@@ -5,74 +5,75 @@
 @if (VM.PlaylistDetailVM != null)
 {
     <div class="p-3">
-        <!-- Header Card -->
-        <div style="display: flex; gap: 12px; align-items: flex-end; margin-bottom: 16px; flex-wrap: wrap;">
-            <button class="kaki-icon-btn" @onclick="() => VM.GoBack()" style="margin-bottom: auto;" title="Regresar">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        <!-- Aligned Mobile-First Header -->
+        <div class="kaki-detail-topbar">
+            <button class="kaki-icon-btn kaki-back-btn" @onclick="() => VM.GoBack()" title="Regresar">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             </button>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="release-badge">PLAYLIST</span>
+                @if (VM.PlaylistDetailVM.IsKronatlPlaylist)
+                {
+                    <span class="release-badge" style="background: rgba(255,167,38,0.16); color: #FFB74D; border-color: rgba(255,167,38,0.45);">KRONATL TOP 30</span>
+                }
+            </div>
+        </div>
 
-            <div style="position: relative; width: clamp(92px, 26vw, 136px); height: clamp(92px, 26vw, 136px); flex-shrink: 0;">
-                <div style="width: 100%; height: 100%; border-radius: 16px; overflow: hidden; background: var(--app-cover-placeholder-bg); box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
-                    @if (!string.IsNullOrEmpty(VM.PlaylistDetailVM.CoverUrl))
-                    {
-                        <img src="@VM.PlaylistDetailVM.CoverUrl" style="width: 100%; height: 100%; object-fit: cover;" />
-                    }
-                    else
-                    {
-                        <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
-                        </div>
-                    }
-                </div>
+        <div class="kaki-detail-hero">
+            <div class="kaki-detail-art">
+                @if (!string.IsNullOrEmpty(VM.PlaylistDetailVM.CoverUrl))
+                {
+                    <img src="@VM.PlaylistDetailVM.CoverUrl" alt="@VM.PlaylistDetailVM.PlaylistName" />
+                }
+                else
+                {
+                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                        <svg width="42" height="42" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+                    </div>
+                }
                 <button class="kaki-icon-btn"
-                        style="position: absolute; right: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 16px; background: rgba(18,18,24,0.85); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.2);"
+                        style="position: absolute; right: 5px; bottom: 5px; width: 28px; height: 28px; border-radius: 14px; background: rgba(18,18,24,0.88); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.22);"
                         @onclick="() => VM.PlaylistDetailVM.PickCoverImageAsync()" title="Cambiar portada">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
                 </button>
             </div>
 
-            <div style="flex: 1; min-width: 180px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span class="release-badge">PLAYLIST</span>
-                    @if (VM.PlaylistDetailVM.IsKronatlPlaylist)
-                    {
-                        <span class="release-badge" style="background: rgba(255,167,38,0.16); color: #FFB74D; border-color: rgba(255,167,38,0.45);">KRONATL TOP 30</span>
-                    }
-                </div>
-
-                <h2 style="font-size: 22px; font-weight: 800; margin: 4px 0;">@VM.PlaylistDetailVM.PlaylistName</h2>
+            <div class="kaki-detail-meta">
+                <h2>@VM.PlaylistDetailVM.PlaylistName</h2>
                 @if (!string.IsNullOrEmpty(VM.PlaylistDetailVM.Description))
                 {
-                    <div style="font-size: 12px; color: var(--app-text-secondary); margin-bottom: 4px;">@VM.PlaylistDetailVM.Description</div>
+                    <div style="font-size: 12px; color: var(--app-text-secondary); margin-bottom: 2px;">@VM.PlaylistDetailVM.Description</div>
                 }
-                <div style="font-size: 12px; color: var(--app-text-subtle);">@VM.PlaylistDetailVM.TotalSongs canciones • @VM.PlaylistDetailVM.TotalLength</div>
-
-                <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-                    <button class="kaki-btn-primary" @onclick="() => VM.PlaylistDetailVM.PlayAllCommand.Execute(null)">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                        <span>Reproducir</span>
-                    </button>
-
-                    @if (VM.PlaylistDetailVM.IsKronatlPlaylist)
-                    {
-                        <button class="kaki-btn-secondary" style="border-color: #FFB74D; color: #FFB74D;"
-                                @onclick="() => VM.PlaylistDetailVM.OpenKronatlCodexCommand.Execute(null)">
-                            Abrir Códice Kronatl
-                        </button>
-                    }
-
-                    @if (VM.PlaylistDetailVM.CanDelete)
-                    {
-                        <button class="kaki-btn-secondary" @onclick="() => _isEditOpen = true">Editar</button>
-                        <button class="kaki-btn-secondary" style="color: var(--app-danger); border-color: rgba(255,128,128,0.3);"
-                                @onclick="() => VM.PlaylistDetailVM.DeletePlaylistCommand.Execute(null)">Eliminar</button>
-                    }
+                <div style="font-size: 11.5px; color: var(--app-text-subtle);">
+                    @(VM.PlaylistDetailVM.TotalSongs == 1 ? "1 canción" : $"{VM.PlaylistDetailVM.TotalSongs} canciones") • @VM.PlaylistDetailVM.TotalLength
                 </div>
             </div>
         </div>
 
+        <div class="kaki-detail-actions">
+            <button class="kaki-btn-primary" style="padding: 9px 16px; font-size: 13px;" @onclick="() => VM.PlaylistDetailVM.PlayAllCommand.Execute(null)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <span>Reproducir</span>
+            </button>
+
+            @if (VM.PlaylistDetailVM.IsKronatlPlaylist)
+            {
+                <button class="kaki-btn-secondary" style="padding: 9px 14px; font-size: 12.5px; border-color: #FFB74D; color: #FFB74D;"
+                        @onclick="() => VM.PlaylistDetailVM.OpenKronatlCodexCommand.Execute(null)">
+                    Abrir Códice Kronatl
+                </button>
+            }
+
+            @if (VM.PlaylistDetailVM.CanDelete)
+            {
+                <button class="kaki-btn-secondary" style="padding: 9px 14px; font-size: 12.5px;" @onclick="() => _isEditOpen = true">Editar</button>
+                <button class="kaki-btn-secondary" style="padding: 9px 14px; font-size: 12.5px; color: var(--app-danger); border-color: rgba(255,128,128,0.3);"
+                        @onclick="() => VM.PlaylistDetailVM.DeletePlaylistCommand.Execute(null)">Eliminar</button>
+            }
+        </div>
+
         <!-- Toolbar Sort Mode Pills (WinUI Parity: Personalizado | BPM | Armónico) -->
-        <div class="kaki-filter-pills" style="margin-bottom: 14px;">
+        <div class="kaki-filter-pills" style="margin-bottom: 12px;">
             <button class="kaki-pill @(VM.PlaylistDetailVM.IsCustomSort ? "active" : "")"
                     @onclick="() => VM.PlaylistDetailVM.SetSortMode(PlaylistSortMode.Custom)">Personalizado</button>
             <button class="kaki-pill @(VM.PlaylistDetailVM.IsBpmSort ? "active" : "")"
@@ -81,16 +82,16 @@
                     @onclick="() => VM.PlaylistDetailVM.SetSortMode(PlaylistSortMode.Harmonic)">Armónico (Camelot)</button>
         </div>
 
-        <!-- Track List -->
+        <!-- Track List (Wide readable titles on mobile + compact reorder actions) -->
         <div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px;">
             @for (int i = 0; i < VM.PlaylistDetailVM.Tracks.Count; i++)
             {
                 int idx = i;
                 var track = VM.PlaylistDetailVM.Tracks[idx];
                 bool isPlayingThis = VM.CurrentTrack != null && (VM.CurrentTrack.Id == track.Id || VM.CurrentTrack.FilePath == track.FilePath);
-                <div class="kaki-track-row @(isPlayingThis ? "playing" : "")"
+                <div @key='track.FilePath + "_" + idx' class="kaki-track-row @(isPlayingThis ? "playing" : "")"
                      @onclick="() => PlayTrack(track)">
-                    <div style="width: 22px; text-align: center; font-size: 12px; font-weight: 700; color: @(isPlayingThis ? "var(--app-accent)" : "var(--app-text-muted)");">
+                    <div style="width: 18px; text-align: center; font-size: 11px; font-weight: 700; flex-shrink: 0; color: @(isPlayingThis ? "var(--app-accent)" : "var(--app-text-muted)");">
                         @(idx + 1)
                     </div>
                     <div class="kaki-track-thumb">
@@ -100,38 +101,36 @@
                         }
                         else
                         {
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
                         }
                     </div>
                     <div class="kaki-track-info">
                         <div class="kaki-track-title">@track.Title</div>
-                        <div class="kaki-track-sub">@track.Artist • @track.Album</div>
+                        <div class="kaki-track-sub">
+                            @track.Artist@(track.HasBpm ? $" • {track.BpmFormatted}" : "")
+                        </div>
                     </div>
 
                     @if (track.HasCamelot)
                     {
                         <span class="camelot-pill" style="background: @track.CamelotBgColor; color: @track.CamelotFgColor;">@track.CamelotKeyFormatted</span>
                     }
-                    @if (track.HasBpm)
-                    {
-                        <span class="bpm-tag">@track.BpmFormatted</span>
-                    }
                     <div class="kaki-track-duration">@track.DurationFormatted</div>
 
                     @if (VM.PlaylistDetailVM.IsCustomSort)
                     {
-                        <div style="display: flex; gap: 2px;" @onclick:stopPropagation="true">
-                            <button class="kaki-icon-btn" style="padding: 4px;" disabled="@(idx == 0)" @onclick="() => VM.PlaylistDetailVM.MoveTrackUpAsync(idx)" title="Subir">
+                        <div style="display: flex; gap: 1px; align-items: center; flex-shrink: 0;" @onclick:stopPropagation="true">
+                            <button class="kaki-mini-action-btn" disabled="@(idx == 0)" @onclick="() => VM.PlaylistDetailVM.MoveTrackUpAsync(idx)" title="Subir">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
                             </button>
-                            <button class="kaki-icon-btn" style="padding: 4px;" disabled="@(idx == VM.PlaylistDetailVM.Tracks.Count - 1)" @onclick="() => VM.PlaylistDetailVM.MoveTrackDownAsync(idx)" title="Bajar">
+                            <button class="kaki-mini-action-btn" disabled="@(idx == VM.PlaylistDetailVM.Tracks.Count - 1)" @onclick="() => VM.PlaylistDetailVM.MoveTrackDownAsync(idx)" title="Bajar">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
                             </button>
                         </div>
                     }
 
-                    <button class="kaki-icon-btn" @onclick:stopPropagation="true" @onclick="() => VM.PlaylistDetailVM.RemoveTrackCommand.Execute(track)" title="Quitar">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--app-danger)"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    <button class="kaki-mini-action-btn" @onclick:stopPropagation="true" @onclick="() => VM.PlaylistDetailVM.RemoveTrackCommand.Execute(track)" title="Quitar">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="var(--app-danger)"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                     </button>
                 </div>
             }

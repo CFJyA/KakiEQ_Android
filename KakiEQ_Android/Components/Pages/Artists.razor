@@ -27,15 +27,15 @@
     <div class="kaki-grid" style="padding-bottom: 12px;">
         @foreach (var artist in VM.ArtistsVM.Artists.Take(_displayLimit))
         {
-            <div @key="artist.Name" class="kaki-card" style="padding: 12px; align-items: center; text-align: center;" @onclick="() => VM.OpenArtistDetail(artist)">
-                <div class="kaki-card-img-wrapper" style="border-radius: 50%; width: 88px; height: 88px; margin: 0 auto 6px auto;">
+            <div @key="artist.Name" class="kaki-card" style="padding: 8px; align-items: center; text-align: center;" @onclick="() => VM.OpenArtistDetail(artist)">
+                <div class="kaki-card-img-wrapper" style="border-radius: 50%; width: clamp(64px, 19vw, 94px); height: clamp(64px, 19vw, 94px); margin: 2px auto 6px auto;">
                     @if (!string.IsNullOrEmpty(artist.CoverCardUrl))
                     {
                         <img src="@artist.CoverCardUrl" alt="@artist.Name" loading="lazy" decoding="async" />
                     }
                     else
                     {
-                        <svg width="38" height="38" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
                     }
                 </div>
                 <div class="kaki-card-title" style="width: 100%; margin-top: 2px;">@artist.Name</div>
@@ -55,7 +55,7 @@
 </div>
 
 @code {
-    private int _displayLimit = 24;
+    private int _displayLimit = 27;
     private DotNetObjectReference<Artists>? _dotNetRef;
 
     protected override void OnInitialized()
