@@ -86,7 +86,8 @@ namespace KakiEQ_Android
                             var tracks = await vm.DbService.GetAllTracksAsync();
                             if (tracks.Count == 0)
                             {
-                                await vm.ScanLibraryFolderAsync(null);
+                                var folder = vm.SettingsService.LoadSettings().MusicFolderPath;
+                                await vm.ScanLibraryFolderAsync(string.IsNullOrWhiteSpace(folder) ? null : folder);
                             }
                         }
                     }

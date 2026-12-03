@@ -1,54 +1,86 @@
 @page "/artists"
 @inject MainViewModel VM
+@inject IJSRuntime JS
 @implements IDisposable
 
 <div class="p-3">
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
         <div>
-            <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Artistas</h2>
+            <h2 style="font-size: 20px; font-weight: 800; margin: 0;">Artistas</h2>
             <div style="font-size: 12px; color: var(--app-text-subtle);">@VM.ArtistsVM.TotalArtistsCountFormatted</div>
         </div>
     </div>
 
-    <div class="kaki-search-box" style="margin-bottom: 16px;">
+    <div class="kaki-search-box" style="margin-bottom: 14px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--app-text-muted)"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
         <input type="text" placeholder="Buscar artista..."
                value="@VM.ArtistsVM.SearchQuery"
                @oninput="OnSearchInput" />
         @if (!string.IsNullOrEmpty(VM.ArtistsVM.SearchQuery))
         {
-            <button class="kaki-icon-btn" @onclick="() => VM.ArtistsVM.SearchQuery = string.Empty">
+            <button class="kaki-icon-btn" @onclick="() => { _displayLimit = 24; VM.ArtistsVM.SearchQuery = string.Empty; }">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
             </button>
         }
     </div>
 
-    <div class="kaki-grid" style="padding-bottom: 16px;">
-        @foreach (var artist in VM.ArtistsVM.Artists)
+    <div class="kaki-grid" style="padding-bottom: 12px;">
+        @foreach (var artist in VM.ArtistsVM.Artists.Take(_displayLimit))
         {
-            <div class="kaki-card" style="padding: 12px; align-items: center; text-align: center;" @onclick="() => VM.OpenArtistDetail(artist)">
-                <div class="kaki-card-img-wrapper" style="border-radius: 50%; width: 100px; height: 100px;">
+            <div @key="artist.Name" class="kaki-card" style="padding: 12px; align-items: center; text-align: center;" @onclick="() => VM.OpenArtistDetail(artist)">
+                <div class="kaki-card-img-wrapper" style="border-radius: 50%; width: 88px; height: 88px; margin: 0 auto 6px auto;">
                     @if (!string.IsNullOrEmpty(artist.CoverCardUrl))
                     {
                         <img src="@artist.CoverCardUrl" alt="@artist.Name" loading="lazy" decoding="async" />
                     }
                     else
                     {
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        <svg width="38" height="38" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
                     }
                 </div>
-                <div class="kaki-card-title" style="margin-top: 6px;">@artist.Name</div>
-                <div class="kaki-card-sub">@artist.StatsSummary</div>
+                <div class="kaki-card-title" style="width: 100%; margin-top: 2px;">@artist.Name</div>
+                <div class="kaki-card-sub" style="width: 100%;">@artist.StatsSummary</div>
             </div>
         }
     </div>
+
+    @if (VM.ArtistsVM.Artists.Count > _displayLimit)
+    {
+        <div id="artistsScrollSentinel" style="display: flex; justify-content: center; padding: 10px 0 18px 0;">
+            <button class="kaki-btn-chip" @onclick="LoadMoreItems">
+                Mostrar más (@(VM.ArtistsVM.Artists.Count - _displayLimit))
+            </button>
+        </div>
+    }
 </div>
 
 @code {
+    private int _displayLimit = 24;
+    private DotNetObjectReference<Artists>? _dotNetRef;
+
     protected override void OnInitialized()
     {
+        _dotNetRef = DotNetObjectReference.Create(this);
         VM.ArtistsVM.PropertyChanged += OnArtistsChanged;
         VM.DataRefreshed += OnDataRefreshed;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (VM.ArtistsVM.Artists.Count > _displayLimit && _dotNetRef != null)
+        {
+            try { await JS.InvokeVoidAsync("kakiVisuals.observeInfiniteScroll", "artistsScrollSentinel", _dotNetRef); } catch { }
+        }
+    }
+
+    [JSInvokable]
+    public void LoadMoreItems()
+    {
+        if (_displayLimit < VM.ArtistsVM.Artists.Count)
+        {
+            _displayLimit += 36;
+            InvokeAsync(StateHasChanged);
+        }
     }
 
     private void OnArtistsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -58,10 +90,15 @@
         => InvokeAsync(StateHasChanged);
 
     private void OnSearchInput(ChangeEventArgs e)
-        => VM.ArtistsVM.SearchQuery = e.Value?.ToString() ?? string.Empty;
+    {
+        _displayLimit = 24;
+        VM.ArtistsVM.SearchQuery = e.Value?.ToString() ?? string.Empty;
+    }
 
     public void Dispose()
     {
+        try { _ = JS.InvokeVoidAsync("kakiVisuals.disconnectObserver", "artistsScrollSentinel"); } catch { }
+        _dotNetRef?.Dispose();
         VM.ArtistsVM.PropertyChanged -= OnArtistsChanged;
         VM.DataRefreshed -= OnDataRefreshed;
     }

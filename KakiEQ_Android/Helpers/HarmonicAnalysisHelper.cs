@@ -907,6 +907,9 @@ namespace KakiEQ_Android.Helpers
 
             _ = Task.Run(async () =>
             {
+                // Yield briefly after app boot/scan so library rendering and tab navigation stay instantaneous
+                await Task.Delay(2500);
+
                 var updatedBatch = new ConcurrentBag<Track>();
                 int batchCounter = 0;
                 var saveLock = new SemaphoreSlim(1, 1);
@@ -960,8 +963,8 @@ namespace KakiEQ_Android.Helpers
                             QueuedPaths.TryRemove(track.FilePath, out _);
                         }
 
-                        // Yield gently so audio decoder / playback threads always have CPU headroom on mobile
-                        await Task.Delay(25);
+                        // Yield gently so audio decoder / playback / UI threads always have CPU headroom on mobile
+                        await Task.Delay(65);
                     }
 
                     var remaining = updatedBatch.ToList();

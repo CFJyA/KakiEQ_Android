@@ -3,19 +3,19 @@
 @implements IDisposable
 
 <div class="p-3">
-    <!-- Hero Banner -->
-    <div style="background: linear-gradient(135deg, var(--app-hero-bg), var(--app-surface-container)); border: 1px solid var(--app-hero-border); border-radius: 20px; padding: 20px; margin-bottom: 16px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-            <div>
-                <h1 style="font-size: 24px; font-weight: 800; margin: 0; color: var(--app-text-primary);">Bienvenido a Kaki EQ</h1>
-                <p style="font-size: 13px; color: var(--app-text-secondary); margin: 4px 0 0 0;">Tu música en máxima fidelidad 32-bit Float DSP</p>
+    <!-- Hero Banner (Responsive Compact Mobile) -->
+    <div style="background: linear-gradient(135deg, var(--app-hero-bg), var(--app-surface-container)); border: 1px solid var(--app-hero-border); border-radius: 18px; padding: 14px 16px; margin-bottom: 14px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div style="min-width: 0; flex: 1 1 200px;">
+                <h1 style="font-size: clamp(19px, 5vw, 24px); font-weight: 800; margin: 0; color: var(--app-text-primary);">Bienvenido a Kaki EQ</h1>
+                <p style="font-size: 12px; color: var(--app-text-secondary); margin: 3px 0 0 0;">Tu música en máxima fidelidad 32-bit Float DSP</p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="kaki-btn-primary" @onclick="() => VM.HomeVM.PlayRandomAsync()">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+                <button class="kaki-btn-primary" style="padding: 8px 14px; font-size: 12px;" @onclick="() => VM.HomeVM.PlayRandomAsync()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
                     <span>Aleatorio</span>
                 </button>
-                <button class="kaki-btn-chip" @onclick="() => VM.HomeVM.LoadSuggestionsAsync(true)">
+                <button class="kaki-btn-chip" style="padding: 6px 12px; font-size: 12px;" @onclick="() => VM.HomeVM.LoadSuggestionsAsync(true)">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
                     <span>Refrescar</span>
                 </button>
@@ -80,10 +80,10 @@
             <h2>Historial Musical</h2>
             <span style="font-size: 11px; color: var(--app-text-subtle);">Tus últimas pistas</span>
         </div>
-        <div class="kaki-carousel" style="margin-bottom: 24px;">
+        <div class="kaki-carousel" style="margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.HistoryTracks)
             {
-                <div class="kaki-card" style="width: 144px; flex-shrink: 0; padding: 10px;" @onclick="() => PlayFromList(track, VM.HomeVM.HistoryTracks)">
+                <div @key='"h_" + track.FilePath' class="kaki-card" style="padding: 9px;" @onclick="() => PlayFromList(track, VM.HomeVM.HistoryTracks)">
                     <div class="kaki-card-img-wrapper">
                         @if (!string.IsNullOrEmpty(track.CoverCardUrl))
                         {
@@ -108,10 +108,10 @@
             <h2>Tus Favoritos</h2>
             <span style="font-size: 11px; color: var(--app-accent);">Yollotl</span>
         </div>
-        <div class="kaki-carousel" style="margin-bottom: 24px;">
+        <div class="kaki-carousel" style="margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.FavoriteTracks)
             {
-                <div class="kaki-card" style="width: 144px; flex-shrink: 0; padding: 10px;" @onclick="() => PlayFromList(track, VM.HomeVM.FavoriteTracks)">
+                <div @key='"f_" + track.FilePath' class="kaki-card" style="padding: 9px;" @onclick="() => PlayFromList(track, VM.HomeVM.FavoriteTracks)">
                     <div class="kaki-card-img-wrapper">
                         @if (!string.IsNullOrEmpty(track.CoverCardUrl))
                         {
@@ -135,10 +135,10 @@
         <div class="kaki-section-header">
             <h2>Recomendados para ti</h2>
         </div>
-        <div class="kaki-grid" style="margin-bottom: 24px;">
+        <div class="kaki-grid" style="margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.SuggestedTracks.Take(12))
             {
-                <div class="kaki-card" style="padding: 10px;" @onclick="() => PlayFromList(track, VM.HomeVM.SuggestedTracks)">
+                <div @key='"s_" + track.FilePath' class="kaki-card" style="padding: 9px;" @onclick="() => PlayFromList(track, VM.HomeVM.SuggestedTracks)">
                     <div class="kaki-card-img-wrapper">
                         @if (!string.IsNullOrEmpty(track.CoverCardUrl))
                         {
@@ -162,10 +162,10 @@
         <div class="kaki-section-header">
             <h2>Agregado Recientemente</h2>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 24px;">
+        <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px;">
             @foreach (var track in VM.HomeVM.RecentlyAddedTracks)
             {
-                <div class="kaki-track-row" @onclick="() => PlayFromList(track, VM.HomeVM.RecentlyAddedTracks)">
+                <div @key='"r_" + track.FilePath' class="kaki-track-row" @onclick="() => PlayFromList(track, VM.HomeVM.RecentlyAddedTracks)">
                     <div class="kaki-track-thumb">
                         @if (!string.IsNullOrEmpty(track.CoverThumbUrl))
                         {

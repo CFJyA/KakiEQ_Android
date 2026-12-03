@@ -16,10 +16,10 @@
 
     <div class="kaki-grid" style="padding-bottom: 16px;">
         <!-- Create New Card -->
-        <div class="kaki-card" style="padding: 10px; border: 1.5px dashed var(--app-border); align-items: center; justify-content: center; text-align: center; min-height: 180px;"
+        <div class="kaki-card" style="padding: 10px; border: 1.5px dashed var(--app-border); align-items: center; justify-content: center; text-align: center; min-height: 150px;"
              @onclick="() => VM.IsCreatePlaylistOpen = true">
-            <div style="width: 48px; height: 48px; border-radius: 24px; background: var(--app-accent-surface); color: var(--app-accent); display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <div style="width: 44px; height: 44px; border-radius: 22px; background: var(--app-accent-surface); color: var(--app-accent); display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
             </div>
             <div class="kaki-card-title">Crear Playlist</div>
             <div class="kaki-card-sub">Organiza tu colección</div>
@@ -27,7 +27,7 @@
 
         @foreach (var pl in VM.PlaylistsVM.Playlists)
         {
-            <div class="kaki-card" style="padding: 10px;" @onclick="() => VM.OpenPlaylistDetail(pl)">
+            <div @key="pl.Name" class="kaki-card" style="padding: 9px;" @onclick="() => VM.OpenPlaylistDetail(pl)">
                 <div class="kaki-card-img-wrapper">
                     @if (!string.IsNullOrEmpty(pl.CoverCardUrl))
                     {

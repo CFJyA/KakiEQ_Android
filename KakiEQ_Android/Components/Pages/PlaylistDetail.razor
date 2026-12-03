@@ -6,13 +6,13 @@
 {
     <div class="p-3">
         <!-- Header Card -->
-        <div style="display: flex; gap: 16px; align-items: flex-end; margin-bottom: 18px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 12px; align-items: flex-end; margin-bottom: 16px; flex-wrap: wrap;">
             <button class="kaki-icon-btn" @onclick="() => VM.GoBack()" style="margin-bottom: auto;" title="Regresar">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             </button>
 
-            <div style="position: relative; width: 136px; height: 136px;">
-                <div style="width: 136px; height: 136px; border-radius: 16px; overflow: hidden; background: var(--app-cover-placeholder-bg); box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
+            <div style="position: relative; width: clamp(92px, 26vw, 136px); height: clamp(92px, 26vw, 136px); flex-shrink: 0;">
+                <div style="width: 100%; height: 100%; border-radius: 16px; overflow: hidden; background: var(--app-cover-placeholder-bg); box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
                     @if (!string.IsNullOrEmpty(VM.PlaylistDetailVM.CoverUrl))
                     {
                         <img src="@VM.PlaylistDetailVM.CoverUrl" style="width: 100%; height: 100%; object-fit: cover;" />

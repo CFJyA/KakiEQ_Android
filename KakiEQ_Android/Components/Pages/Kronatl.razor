@@ -71,7 +71,8 @@
     protected override void OnInitialized()
     {
         VM.KronatlVM.PropertyChanged += OnKronatlChanged;
-        _ = VM.KronatlVM.LoadSeasonsAsync(silent: VM.KronatlVM.Seasons.Any());
+        if (!VM.KronatlVM.Seasons.Any())
+            _ = VM.KronatlVM.LoadSeasonsAsync(silent: false);
     }
 
     private void OnKronatlChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -412,9 +412,39 @@ window.kakiVisuals = (function () {
         }
     }
 
+    const observers = new Map();
+
+    function observeInfiniteScroll(sentinelId, dotNetRef) {
+        disconnectObserver(sentinelId);
+        const el = document.getElementById(sentinelId);
+        if (!el || !dotNetRef || typeof IntersectionObserver === 'undefined') return;
+
+        const rootEl = document.querySelector('.kaki-main-content') || null;
+        const obs = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    try { dotNetRef.invokeMethodAsync('LoadMoreItems'); } catch { }
+                }
+            }
+        }, { root: rootEl, rootMargin: '320px 0px' });
+
+        obs.observe(el);
+        observers.set(sentinelId, obs);
+    }
+
+    function disconnectObserver(sentinelId) {
+        const prev = observers.get(sentinelId);
+        if (prev) {
+            try { prev.disconnect(); } catch { }
+            observers.delete(sentinelId);
+        }
+    }
+
     return {
         renderSpectrum,
         renderEqCanvas,
-        updateConstellation
+        updateConstellation,
+        observeInfiniteScroll,
+        disconnectObserver
     };
 })();

@@ -93,8 +93,17 @@ namespace KakiEQ_Android.ViewModels
 
         public async Task LoadAlbumDetailsAsync()
         {
-            var tracks = await _dbService.GetAllTracksAsync();
-            var builtAlbums = await Task.Run(() => AlbumHelper.BuildAlbumItems(tracks));
+            var cachedAlbums = MainViewModel.Instance?.AlbumsVm.AllAlbums;
+            System.Collections.Generic.IReadOnlyList<AlbumItem> builtAlbums;
+            if (cachedAlbums != null && cachedAlbums.Count > 0)
+            {
+                builtAlbums = cachedAlbums;
+            }
+            else
+            {
+                var tracks = await _dbService.GetAllTracksAsync();
+                builtAlbums = await Task.Run(() => AlbumHelper.BuildAlbumItems(tracks));
+            }
             var targetAlbum = AlbumHelper.FindAlbumItem(builtAlbums, AlbumTitle, ArtistName);
 
             var albumTracks = targetAlbum?.Tracks ?? new System.Collections.Generic.List<Track>();

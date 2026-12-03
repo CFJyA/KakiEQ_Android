@@ -30,6 +30,7 @@ namespace KakiEQ_Android.Helpers
         private static readonly ConcurrentDictionary<string, string> _keyToPath = new(StringComparer.OrdinalIgnoreCase);
         private static readonly ConcurrentDictionary<string, long> _versionCache = new(StringComparer.OrdinalIgnoreCase);
         private static readonly ConcurrentDictionary<string, object> _renderLocks = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly System.Threading.SemaphoreSlim _decodeGate = new(2, 2);
         private static readonly object _thumbDirInitLock = new();
         private static string? _thumbCacheDir;
 
@@ -167,74 +168,82 @@ namespace KakiEQ_Android.Helpers
                     };
 
 #if ANDROID
-                    var fi = new FileInfo(srcPath);
-                    if (!fi.Exists || fi.Length == 0) return null;
-
-                    var boundsOpts = new BitmapFactory.Options { InJustDecodeBounds = true };
-                    BitmapFactory.DecodeFile(srcPath, boundsOpts);
-                    if (boundsOpts.OutWidth <= 0 || boundsOpts.OutHeight <= 0)
-                        return srcPath;
-
-                    int sampleSize = 1;
-                    while ((boundsOpts.OutWidth / sampleSize) > targetSize * 2 &&
-                           (boundsOpts.OutHeight / sampleSize) > targetSize * 2)
-                    {
-                        sampleSize *= 2;
-                    }
-
-                    var decodeOpts = new BitmapFactory.Options
-                    {
-                        InJustDecodeBounds = false,
-                        InSampleSize = sampleSize,
-                        InPreferredConfig = Bitmap.Config.Argb8888
-                    };
-
-                    using var decoded = BitmapFactory.DecodeFile(srcPath, decodeOpts);
-                    if (decoded == null) return srcPath;
-
-                    int destW = decoded.Width;
-                    int destH = decoded.Height;
-                    if (decoded.Width > targetSize || decoded.Height > targetSize)
-                    {
-                        float ratio = Math.Min((float)targetSize / decoded.Width, (float)targetSize / decoded.Height);
-                        destW = Math.Max(1, (int)(decoded.Width * ratio));
-                        destH = Math.Max(1, (int)(decoded.Height * ratio));
-                    }
-
-                    Bitmap working = (destW != decoded.Width || destH != decoded.Height)
-                        ? Bitmap.CreateScaledBitmap(decoded, destW, destH, true)!
-                        : decoded;
-
+                    _decodeGate.Wait();
                     try
                     {
-                        if (size == CoverImageSize.Blur)
+                        var fi = new FileInfo(srcPath);
+                        if (!fi.Exists || fi.Length == 0) return null;
+
+                        var boundsOpts = new BitmapFactory.Options { InJustDecodeBounds = true };
+                        BitmapFactory.DecodeFile(srcPath, boundsOpts);
+                        if (boundsOpts.OutWidth <= 0 || boundsOpts.OutHeight <= 0)
+                            return srcPath;
+
+                        int sampleSize = 1;
+                        while ((boundsOpts.OutWidth / sampleSize) > targetSize * 2 &&
+                               (boundsOpts.OutHeight / sampleSize) > targetSize * 2)
                         {
-                            working = ApplyFastBoxBlurAndroid(working, destW, destH, radius: 4, passes: 2);
+                            sampleSize *= 2;
                         }
 
-                        int quality = size switch
+                        var decodeOpts = new BitmapFactory.Options
                         {
-                            CoverImageSize.Thumb => 82,
-                            CoverImageSize.Card => 86,
-                            CoverImageSize.Blur => 78,
-                            _ => 92
+                            InJustDecodeBounds = false,
+                            InSampleSize = sampleSize,
+                            InPreferredConfig = Bitmap.Config.Argb8888
                         };
 
-                        string tmp = targetPath + ".tmp";
-                        using (var fs = File.Create(tmp))
+                        using var decoded = BitmapFactory.DecodeFile(srcPath, decodeOpts);
+                        if (decoded == null) return srcPath;
+
+                        int destW = decoded.Width;
+                        int destH = decoded.Height;
+                        if (decoded.Width > targetSize || decoded.Height > targetSize)
                         {
-                            working.Compress(Bitmap.CompressFormat.Jpeg!, quality, fs);
+                            float ratio = Math.Min((float)targetSize / decoded.Width, (float)targetSize / decoded.Height);
+                            destW = Math.Max(1, (int)(decoded.Width * ratio));
+                            destH = Math.Max(1, (int)(decoded.Height * ratio));
                         }
-                        File.Move(tmp, targetPath, overwrite: true);
-                        return targetPath;
+
+                        Bitmap working = (destW != decoded.Width || destH != decoded.Height)
+                            ? Bitmap.CreateScaledBitmap(decoded, destW, destH, true)!
+                            : decoded;
+
+                        try
+                        {
+                            if (size == CoverImageSize.Blur)
+                            {
+                                working = ApplyFastBoxBlurAndroid(working, destW, destH, radius: 4, passes: 2);
+                            }
+
+                            int quality = size switch
+                            {
+                                CoverImageSize.Thumb => 82,
+                                CoverImageSize.Card => 86,
+                                CoverImageSize.Blur => 78,
+                                _ => 92
+                            };
+
+                            string tmp = targetPath + ".tmp";
+                            using (var fs = File.Create(tmp))
+                            {
+                                working.Compress(Bitmap.CompressFormat.Jpeg!, quality, fs);
+                            }
+                            File.Move(tmp, targetPath, overwrite: true);
+                            return targetPath;
+                        }
+                        finally
+                        {
+                            if (!ReferenceEquals(working, decoded))
+                            {
+                                working.Recycle();
+                                working.Dispose();
+                            }
+                        }
                     }
                     finally
                     {
-                        if (!ReferenceEquals(working, decoded))
-                        {
-                            working.Recycle();
-                            working.Dispose();
-                        }
+                        _decodeGate.Release();
                     }
 #else
                     return srcPath;

@@ -140,7 +140,8 @@
     protected override void OnInitialized()
     {
         VM.MultiOutputVM.PropertyChanged += OnMultiVmChanged;
-        _ = VM.MultiOutputService.RefreshDevicesAsync();
+        if (VM.MultiOutputVM.Devices.Count == 0)
+            _ = VM.MultiOutputService.RefreshDevicesAsync();
     }
 
     private void OnMultiVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

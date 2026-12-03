@@ -13,6 +13,7 @@ namespace KakiEQ_Android.ViewModels
     {
         private readonly KronatlService _kronatlService;
         private readonly DatabaseService _databaseService;
+        private readonly SemaphoreSlim _loadMutex = new(1, 1);
 
         public ObservableCollection<KronatlSeason> Seasons { get; } = new();
 
@@ -99,6 +100,9 @@ namespace KakiEQ_Android.ViewModels
 
         public async Task LoadSeasonsAsync(bool silent = false)
         {
+            if (!await _loadMutex.WaitAsync(0))
+                return;
+
             if (!silent || Seasons.Count == 0)
             {
                 IsLoading = true;
@@ -139,6 +143,7 @@ namespace KakiEQ_Android.ViewModels
             finally
             {
                 IsLoading = false;
+                _loadMutex.Release();
             }
         }
 

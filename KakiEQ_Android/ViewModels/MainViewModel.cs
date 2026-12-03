@@ -62,6 +62,9 @@ namespace KakiEQ_Android.ViewModels
         private int _playGeneration = 0;
         private int _suppressSeekDepth = 0;
         private int _activeLyricIndex = -1;
+        private readonly SemaphoreSlim _scanMutex = new(1, 1);
+        private bool _kronatlDirty = true;
+        private long _lastMultiOutputRefreshMs = 0;
         private CancellationTokenSource? _karaokeCts;
         private CancellationTokenSource? _toastCts;
 
@@ -716,11 +719,29 @@ namespace KakiEQ_Android.ViewModels
             _ = InitializeBackgroundStartupAsync(initialSettings);
         }
 
+        private static bool HasAudioReadPermission()
+        {
+#if ANDROID
+            try
+            {
+                var ctx = global::Android.App.Application.Context;
+                string perm = OperatingSystem.IsAndroidVersionAtLeast(33)
+                    ? global::Android.Manifest.Permission.ReadMediaAudio
+                    : global::Android.Manifest.Permission.ReadExternalStorage;
+                return AndroidX.Core.Content.ContextCompat.CheckSelfPermission(ctx, perm)
+                       == global::Android.Content.PM.Permission.Granted;
+            }
+            catch { return true; }
+#else
+            return true;
+#endif
+        }
+
         private async Task InitializeBackgroundStartupAsync(AppSettings initialSettings)
         {
             await LoadGlobalPlaylistsAsync();
             var tracks = await _dbService.GetAllTracksAsync();
-            if (tracks.Count == 0)
+            if (tracks.Count == 0 && HasAudioReadPermission())
             {
                 await ScanLibraryFolderAsync(initialSettings.MusicFolderPath);
                 tracks = await _dbService.GetAllTracksAsync();
@@ -729,7 +750,27 @@ namespace KakiEQ_Android.ViewModels
             if (tracks.Count > 0)
             {
                 await _kronatlService.EnsureHistorySeededAsync(tracks);
+                _kronatlDirty = true;
                 _ = HomeVm.RefreshKronatlBannerAsync(tracks);
+
+                // Pre-warm all section ViewModels in background right after boot so first tab taps have zero pause
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(120);
+                        await LibraryVm.LoadLibraryAsync();
+                        await AlbumsVm.LoadAlbumsAsync();
+                        await ArtistsVm.LoadArtistsAsync();
+                        await PlaylistsVm.LoadPlaylistsAsync();
+                        _ = EqualizerVm;
+                        _ = MultiOutputVm;
+                        await KronatlVm.LoadSeasonsAsync(silent: true);
+                        _kronatlDirty = false;
+                    }
+                    catch { }
+                });
+
                 HarmonicAnalysisHelper.EnqueueTracksForAnalysis(tracks, _dbService, updated =>
                 {
                     RunOnUIThread(() => _libraryVm?.UpdateTrackInRealTime(updated));
@@ -791,7 +832,12 @@ namespace KakiEQ_Android.ViewModels
             IsNowPlayingExpanded = false;
             CurrentSectionTitle = "Salidas de Audio";
             CurrentView = "MultiOutput";
-            _ = _multiOutputService.RefreshDevicesAsync();
+            long now = Environment.TickCount64;
+            if (_multiOutputService.Devices.Count == 0 || now - _lastMultiOutputRefreshMs > 3500)
+            {
+                _lastMultiOutputRefreshMs = now;
+                _ = _multiOutputService.RefreshDevicesAsync();
+            }
         }
 
         public void NavigateKronatl()
@@ -799,7 +845,11 @@ namespace KakiEQ_Android.ViewModels
             IsNowPlayingExpanded = false;
             CurrentSectionTitle = "Kronatl";
             CurrentView = "Kronatl";
-            _ = KronatlVm.LoadSeasonsAsync(silent: KronatlVm.Seasons.Count > 0);
+            if (_kronatlDirty || KronatlVm.Seasons.Count == 0)
+            {
+                _kronatlDirty = false;
+                _ = KronatlVm.LoadSeasonsAsync(silent: KronatlVm.Seasons.Count > 0);
+            }
         }
 
         public void NavigateToAlbums()
@@ -1439,6 +1489,7 @@ namespace KakiEQ_Android.ViewModels
             {
                 await _dbService.RecordTrackPlayAsync(track);
                 await _kronatlService.RecordPlaybackSessionAsync(track, durationSec, completedWithoutSkip: true);
+                _kronatlDirty = true;
                 var lib = await _dbService.GetAllTracksAsync();
                 await _kronatlService.SyncSavedKronatlPlaylistsAsync(lib);
             }
@@ -1696,61 +1747,92 @@ namespace KakiEQ_Android.ViewModels
             SyncPlaylistStatsInstant(playlistName, tracks.Count, tracks.FirstOrDefault()?.CoverImagePath);
         }
 
+        private async Task RefreshVisibleLibraryViewModelsAsync(bool includeKronatl = false)
+        {
+            await LoadGlobalPlaylistsAsync();
+            if (_libraryVm != null) await _libraryVm.LoadLibraryAsync(true);
+            if (_homeVm != null) await _homeVm.LoadSuggestionsAsync(true);
+            if (_albumsVm != null) await _albumsVm.LoadAlbumsAsync(true);
+            if (_artistsVm != null) await _artistsVm.LoadArtistsAsync(true);
+            if (_playlistsVm != null) await _playlistsVm.LoadPlaylistsAsync(true);
+            if (includeKronatl && _kronatlVm != null)
+            {
+                _kronatlDirty = false;
+                await _kronatlVm.LoadSeasonsAsync(silent: true);
+            }
+            else if (includeKronatl)
+            {
+                _kronatlDirty = true;
+            }
+            NotifyAllDataChanged();
+        }
+
         public async Task ScanLibraryFolderAsync(string? folderPath)
         {
-            bool hadExistingLibrary = (await _dbService.GetAllTracksAsync()).Count > 0;
-            if (!hadExistingLibrary)
-            {
-                IsScanning = true;
-                ScanStatusText = "Buscando canciones...";
-            }
-
-            bool hasChanges = false;
+            await _scanMutex.WaitAsync();
             try
             {
-                var progress = new Progress<(int current, int total, string file)>(p =>
+                bool hadExistingLibrary = (await _dbService.GetAllTracksAsync()).Count > 0;
+                if (!hadExistingLibrary)
                 {
-                    if (!IsScanning) IsScanning = true;
-                    ScanStatusText = string.IsNullOrEmpty(p.file)
-                        ? $"Finalizando ({p.total} canciones)..."
-                        : $"Indexando ({p.current}/{p.total}): {p.file}";
+                    IsScanning = true;
+                    ScanStatusText = "Buscando canciones...";
+                }
+
+                bool hasChanges = false;
+                bool quickSeeded = false;
+                try
+                {
+                    var progress = new Progress<(int current, int total, string file)>(p =>
+                    {
+                        if (quickSeeded) return; // Stage 1 already populated UI; let Stage 2 enrich quietly
+                        if (!IsScanning) IsScanning = true;
+                        ScanStatusText = string.IsNullOrEmpty(p.file)
+                            ? $"Finalizando ({p.total} canciones)..."
+                            : $"Indexando ({p.current}/{p.total}): {p.file}";
+                    });
+
+                    var (_, changed) = await _libService.ScanFolderWithStatusAsync(
+                        folderPath,
+                        progress,
+                        onQuickSeeded: () =>
+                        {
+                            quickSeeded = true;
+                            IsScanning = false;
+                            ScanStatusText = string.Empty;
+                            _ = RefreshVisibleLibraryViewModelsAsync(includeKronatl: false);
+                        });
+                    hasChanges = changed;
+
+                    var settings = _settingsService.LoadSettings();
+                    settings.MusicFolderPath = folderPath ?? string.Empty;
+                    _settingsService.SaveSettings(settings);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[MainViewModel] Scan error: {ex.Message}");
+                }
+                finally
+                {
+                    IsScanning = false;
+                    ScanStatusText = string.Empty;
+                }
+
+                if (hasChanges || quickSeeded || (await _dbService.GetAllTracksAsync()).Count > 0)
+                {
+                    await RefreshVisibleLibraryViewModelsAsync(includeKronatl: true);
+                }
+
+                var allTracks = await _dbService.GetAllTracksAsync();
+                HarmonicAnalysisHelper.EnqueueTracksForAnalysis(allTracks, _dbService, updated =>
+                {
+                    RunOnUIThread(() => _libraryVm?.UpdateTrackInRealTime(updated));
                 });
-
-                var (_, changed) = await _libService.ScanFolderWithStatusAsync(folderPath, progress);
-                hasChanges = changed;
-
-                var settings = _settingsService.LoadSettings();
-                settings.MusicFolderPath = folderPath ?? string.Empty;
-                _settingsService.SaveSettings(settings);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[MainViewModel] Scan error: {ex.Message}");
             }
             finally
             {
-                IsScanning = false;
-                ScanStatusText = string.Empty;
+                _scanMutex.Release();
             }
-
-            if (hasChanges || (await _dbService.GetAllTracksAsync()).Count > 0)
-            {
-                await LoadGlobalPlaylistsAsync();
-                if (_libraryVm != null) await _libraryVm.LoadLibraryAsync(true);
-                if (_homeVm != null) await _homeVm.LoadSuggestionsAsync(true);
-                if (_albumsVm != null) await _albumsVm.LoadAlbumsAsync(true);
-                if (_artistsVm != null) await _artistsVm.LoadArtistsAsync(true);
-                if (_playlistsVm != null) await _playlistsVm.LoadPlaylistsAsync(true);
-                if (_kronatlVm != null) await _kronatlVm.LoadSeasonsAsync(silent: true);
-            }
-
-            var allTracks = await _dbService.GetAllTracksAsync();
-            HarmonicAnalysisHelper.EnqueueTracksForAnalysis(allTracks, _dbService, updated =>
-            {
-                RunOnUIThread(() => _libraryVm?.UpdateTrackInRealTime(updated));
-            });
-
-            NotifyAllDataChanged();
         }
 
         public void NotifyArtistPhotoChanged(string artistName, string photoPath)

@@ -22,8 +22,9 @@ namespace KakiEQ_Android.ViewModels
     {
         private readonly DatabaseService _dbService;
         private List<AlbumItem> _allAlbums = new();
+        public IReadOnlyList<AlbumItem> AllAlbums => _allAlbums;
 
-        public ObservableCollection<AlbumItem> Albums { get; } = new();
+        public BulkObservableCollection<AlbumItem> Albums { get; } = new();
 
         private AlbumReleaseFilter _releaseFilter = AlbumReleaseFilter.All;
         public AlbumReleaseFilter ReleaseFilter
@@ -121,11 +122,7 @@ namespace KakiEQ_Android.ViewModels
             }
 
             var filtered = query.ToList();
-            Albums.Clear();
-            foreach (var alb in filtered)
-            {
-                Albums.Add(alb);
-            }
+            Albums.ReplaceAll(filtered);
             OnPropertyChanged(nameof(TotalAlbumsCountFormatted));
         }
     }

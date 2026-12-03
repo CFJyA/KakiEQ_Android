@@ -15,7 +15,9 @@ namespace KakiEQ_Android.ViewModels
         private readonly DatabaseService _dbService;
 
         public BulkObservableCollection<Track> AllTracks { get; } = new();
-        public ObservableCollection<Track> FilteredTracks { get; } = new();
+        public BulkObservableCollection<Track> FilteredTracks { get; } = new();
+        private ICollection<Track> _tracksSnapshot = Array.Empty<Track>();
+        public ICollection<Track> TracksSnapshot => _tracksSnapshot;
 
         public static readonly string[] SortModeLabels =
         {
@@ -89,11 +91,6 @@ namespace KakiEQ_Android.ViewModels
                 AllTracks.ReplaceAll(tracks);
                 FilterAndSortTracks();
             });
-
-            HarmonicAnalysisHelper.EnqueueTracksForAnalysis(tracks, _dbService, updatedTrack =>
-            {
-                RunOnUIThread(() => UpdateTrackInRealTime(updatedTrack));
-            });
         }
 
         public void FilterAndSortTracks()
@@ -128,11 +125,10 @@ namespace KakiEQ_Android.ViewModels
                 _ => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase).ToList()
             };
 
-            FilteredTracks.Clear();
-            foreach (var item in sorted)
-            {
-                FilteredTracks.Add(item);
-            }
+            _tracksSnapshot = sorted;
+            FilteredTracks.ReplaceAll(sorted);
+            OnPropertyChanged(nameof(TracksSnapshot));
+            OnPropertyChanged(nameof(FilteredTracks));
             OnPropertyChanged(nameof(TotalSongsCountFormatted));
         }
 
@@ -163,7 +159,6 @@ namespace KakiEQ_Android.ViewModels
                     break;
                 }
             }
-            OnPropertyChanged(nameof(FilteredTracks));
         }
     }
 }

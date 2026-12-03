@@ -42,22 +42,9 @@ namespace KakiEQ_Android.Services.Data
 
         public async Task<(int totalCount, bool hasChanges)> ScanFolderWithStatusAsync(
             string? folderPath,
-            IProgress<(int current, int total, string file)>? progress = null)
+            IProgress<(int current, int total, string file)>? progress = null,
+            Action? onQuickSeeded = null)
         {
-            var scannedFiles = await Task.Run(() => CollectAudioFiles(folderPath));
-            int total = scannedFiles.Count;
-
-            if (total == 0)
-            {
-                var prevEmptyCheck = await _dbService.GetAllTracksAsync();
-                if (prevEmptyCheck.Count > 0 && !string.IsNullOrWhiteSpace(folderPath) && Directory.Exists(folderPath))
-                {
-                    await _dbService.InsertTracksAsync(Array.Empty<Track>());
-                    return (0, true);
-                }
-                return (0, false);
-            }
-
             string baseFolder = !string.IsNullOrWhiteSpace(_dbService.DataFolder)
                 ? _dbService.DataFolder
                 : FileSystem.AppDataDirectory;
@@ -72,6 +59,43 @@ namespace KakiEQ_Android.Services.Data
             Directory.CreateDirectory(cacheFolder);
 
             var existingTracks = await _dbService.GetAllTracksAsync();
+            var knownCoverFiles = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var coverFile in Directory.EnumerateFiles(cacheFolder))
+                {
+                    knownCoverFiles.TryAdd(Path.GetFileName(coverFile), 0);
+                }
+            }
+            catch { }
+
+#if ANDROID
+            // Stage 1 Instant Android MediaStore Seeding (<200ms) when library is currently empty
+            if (existingTracks.Count == 0 && string.IsNullOrWhiteSpace(folderPath))
+            {
+                var quickSeedTracks = await Task.Run(() => TryBuildQuickSeedFromAndroidMediaStore(cacheFolder, knownCoverFiles));
+                if (quickSeedTracks.Count > 0)
+                {
+                    await _dbService.InsertTracksAsync(quickSeedTracks);
+                    existingTracks = quickSeedTracks;
+                    try { onQuickSeeded?.Invoke(); } catch { }
+                }
+            }
+#endif
+
+            var scannedFiles = await Task.Run(() => CollectAudioFiles(folderPath));
+            int total = scannedFiles.Count;
+
+            if (total == 0)
+            {
+                var prevEmptyCheck = existingTracks.Count > 0 ? existingTracks : await _dbService.GetAllTracksAsync();
+                if (prevEmptyCheck.Count > 0 && !string.IsNullOrWhiteSpace(folderPath) && Directory.Exists(folderPath))
+                {
+                    await _dbService.InsertTracksAsync(Array.Empty<Track>());
+                    return (0, true);
+                }
+                return (0, false);
+            }
             var existingMap = new Dictionary<string, Track>(existingTracks.Count, StringComparer.OrdinalIgnoreCase);
             int maxExistingId = 0;
             foreach (var t in existingTracks)
@@ -110,17 +134,8 @@ namespace KakiEQ_Android.Services.Data
                 workItems[i] = (fi, ext, stableTrackId, existing);
             }
 
-            var knownCoverFiles = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                foreach (var coverFile in Directory.EnumerateFiles(cacheFolder))
-                {
-                    knownCoverFiles.TryAdd(Path.GetFileName(coverFile), 0);
-                }
-            }
-            catch { }
-
             var coverWriteLocks = new ConcurrentDictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            var failedCoverKeys = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
             var folderExternalCoverCache = new ConcurrentDictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             var results = new Track[total];
 
@@ -179,7 +194,7 @@ namespace KakiEQ_Android.Services.Data
 
                         try
                         {
-                            using var tfile = TagLib.File.Create(file);
+                            using var tfile = TagLib.File.Create(file, TagLib.ReadStyle.Average | TagLib.ReadStyle.PictureLazy);
                             string albumName = string.IsNullOrWhiteSpace(tfile.Tag.Album) ? "Unknown Album" : tfile.Tag.Album.Trim();
                             string trackArtist = ArtistHelper.GetArtistsFromTag(tfile.Tag);
                             string albumArtist = ArtistHelper.GetAlbumArtistsFromFile(tfile);
@@ -195,7 +210,7 @@ namespace KakiEQ_Android.Services.Data
                             string coverPath = Path.Combine(cacheFolder, jpgName);
                             bool hasCover = knownCoverFiles.ContainsKey(jpgName);
 
-                            if (!hasCover)
+                            if (!hasCover && !failedCoverKeys.ContainsKey(jpgName))
                             {
                                 byte[]? rawArt = tfile.Tag.Pictures.Length > 0 ? tfile.Tag.Pictures[0].Data?.Data : null;
 #if ANDROID
@@ -234,6 +249,10 @@ namespace KakiEQ_Android.Services.Data
                                             hasCover = true;
                                         }
                                     }
+                                }
+                                else
+                                {
+                                    failedCoverKeys.TryAdd(jpgName, 0);
                                 }
                             }
 
@@ -460,5 +479,109 @@ namespace KakiEQ_Android.Services.Data
 
             return result;
         }
+
+#if ANDROID
+        private static List<Track> TryBuildQuickSeedFromAndroidMediaStore(
+            string cacheFolder,
+            ConcurrentDictionary<string, byte> knownCoverFiles)
+        {
+            var seeded = new List<Track>(512);
+            try
+            {
+                var context = Android.App.Application.Context;
+                var uri = MediaStore.Audio.Media.ExternalContentUri;
+                if (uri == null || context?.ContentResolver == null)
+                    return seeded;
+
+                string[] projection =
+                {
+                    MediaStore.Audio.Media.InterfaceConsts.Data,
+                    MediaStore.Audio.Media.InterfaceConsts.Title,
+                    MediaStore.Audio.Media.InterfaceConsts.Artist,
+                    MediaStore.Audio.Media.InterfaceConsts.Album,
+                    MediaStore.Audio.Media.InterfaceConsts.Duration,
+                    MediaStore.Audio.Media.InterfaceConsts.Track,
+                    MediaStore.Audio.Media.InterfaceConsts.Year
+                };
+
+                string selection = $"{MediaStore.Audio.Media.InterfaceConsts.IsMusic} != 0";
+                using var cursor = context.ContentResolver.Query(uri, projection, selection, null, null);
+                if (cursor == null || !cursor.MoveToFirst())
+                    return seeded;
+
+                int dataCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Data);
+                int titleCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Title);
+                int artistCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Artist);
+                int albumCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Album);
+                int durCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Duration);
+                int trackCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Track);
+                int yearCol = cursor.GetColumnIndex(MediaStore.Audio.Media.InterfaceConsts.Year);
+
+                if (dataCol < 0) return seeded;
+
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using var md5 = MD5.Create();
+                int seqId = 1;
+                DateTime now = DateTime.Now;
+
+                do
+                {
+                    string? path = cursor.GetString(dataCol);
+                    if (string.IsNullOrEmpty(path)) continue;
+
+                    string ext = Path.GetExtension(path);
+                    if (!SupportedAudioExtensions.Contains(ext) || !seen.Add(path)) continue;
+                    if (!File.Exists(path)) continue;
+
+                    string rawTitle = titleCol >= 0 ? (cursor.GetString(titleCol) ?? string.Empty) : string.Empty;
+                    string rawArtist = artistCol >= 0 ? (cursor.GetString(artistCol) ?? string.Empty) : string.Empty;
+                    string rawAlbum = albumCol >= 0 ? (cursor.GetString(albumCol) ?? string.Empty) : string.Empty;
+                    long durMs = durCol >= 0 ? cursor.GetLong(durCol) : 0;
+                    int rawTrackNum = trackCol >= 0 ? cursor.GetInt(trackCol) : 0;
+                    int year = yearCol >= 0 ? cursor.GetInt(yearCol) : 0;
+
+                    string title = string.IsNullOrWhiteSpace(rawTitle) ? Path.GetFileNameWithoutExtension(path) : rawTitle.Trim();
+                    string artist = string.IsNullOrWhiteSpace(rawArtist) || rawArtist.Equals("<unknown>", StringComparison.OrdinalIgnoreCase)
+                        ? "Unknown Artist" : rawArtist.Trim();
+                    string album = string.IsNullOrWhiteSpace(rawAlbum) || rawAlbum.Equals("<unknown>", StringComparison.OrdinalIgnoreCase)
+                        ? "Unknown Album" : rawAlbum.Trim();
+
+                    int discNum = rawTrackNum >= 1000 ? rawTrackNum / 1000 : 0;
+                    int trackNum = rawTrackNum >= 1000 ? rawTrackNum % 1000 : rawTrackNum;
+
+                    string safeKey = $"{artist}_{album}";
+                    string jpgName = $"{Convert.ToHexString(md5.ComputeHash(Encoding.UTF8.GetBytes(safeKey))).ToLowerInvariant()}.jpg";
+                    string? cachedCover = knownCoverFiles.ContainsKey(jpgName) ? Path.Combine(cacheFolder, jpgName) : null;
+
+                    seeded.Add(new Track
+                    {
+                        Id = seqId++,
+                        FilePath = path,
+                        Title = title,
+                        Artist = artist,
+                        AlbumArtist = string.Empty,
+                        Album = album,
+                        Genre = "Unknown Genre",
+                        Duration = durMs > 0 ? TimeSpan.FromMilliseconds(durMs) : TimeSpan.Zero,
+                        TrackNumber = trackNum,
+                        Disc = discNum > 0 ? discNum.ToString() : string.Empty,
+                        Year = year,
+                        DateAdded = now,
+                        CoverImagePath = cachedCover,
+                        AudioFormat = ext.TrimStart('.').ToUpperInvariant(),
+                        BitsPerSample = 16,
+                        FileSize = 0, // Leaves quick-seeded row eligible for Stage 2 full TagLib + Cover enrichment
+                        LastWriteTimeUtcTicks = 0
+                    });
+                } while (cursor.MoveToNext());
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[LibraryService] QuickSeed warning: {ex.Message}");
+            }
+
+            return seeded;
+        }
+#endif
     }
 }

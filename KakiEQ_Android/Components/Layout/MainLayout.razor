@@ -24,6 +24,16 @@
                 </div>
             }
 
+            <button class="kaki-topbar-btn @(IsTabActive("Kronatl") ? "active" : "")" @onclick='() => SwitchView("Kronatl")' title="Kronatl Códice">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="#FFB74D"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+                <span class="topbar-btn-label">Kronatl</span>
+            </button>
+
+            <button class="kaki-topbar-btn @(IsTabActive("MultiOutput") ? "active" : "")" @onclick='() => SwitchView("MultiOutput")' title="Salidas de Audio">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="var(--app-secondary)"><path d="M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z"/></svg>
+                <span class="topbar-btn-label">Salidas</span>
+            </button>
+
             <button class="kaki-topbar-btn" @onclick="() => VM.OpenMetadataForTrack(null)" title="Metadatos y Letras LRC">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="var(--app-accent)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
                 <span class="topbar-btn-label">Metadatos</span>
@@ -193,12 +203,12 @@
             <span class="kaki-nav-label">Ecualizador</span>
         </div>
 
-        <div class="kaki-nav-item @(IsTabActive("MultiOutput") ? "active" : "")" @onclick='() => SwitchView("MultiOutput")'>
+        <div class="kaki-nav-item nav-desktop-only @(IsTabActive("MultiOutput") ? "active" : "")" @onclick='() => SwitchView("MultiOutput")'>
             <div class="kaki-nav-pill"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z"/></svg></div>
             <span class="kaki-nav-label">Salidas</span>
         </div>
 
-        <div class="kaki-nav-item @(IsTabActive("Kronatl") ? "active" : "")" @onclick='() => SwitchView("Kronatl")'>
+        <div class="kaki-nav-item nav-desktop-only @(IsTabActive("Kronatl") ? "active" : "")" @onclick='() => SwitchView("Kronatl")'>
             <div class="kaki-nav-pill"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg></div>
             <span class="kaki-nav-label">Kronatl</span>
         </div>
@@ -216,9 +226,9 @@
 
             <div class="now-playing-content">
                 <!-- Overlay Topbar -->
-                <div class="np-topbar" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px;">
-                    <button class="kaki-btn-chip" @onclick="() => VM.IsNowPlayingExpanded = false">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+                <div class="np-topbar" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
+                    <button class="kaki-btn-chip" style="padding: 5px 10px; font-size: 11px;" @onclick="() => VM.IsNowPlayingExpanded = false">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
                         <span>Bajar</span>
                     </button>
 
@@ -464,7 +474,7 @@
                     </div>
 
                     <!-- Secondary Actions Bar -->
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; padding: 6px 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px;">
                         <button class="kaki-btn-chip" style="background: @(VM.EqVM.IsEnabled ? "var(--app-accent-container)" : "rgba(255,255,255,0.08)"); color: @(VM.EqVM.IsEnabled ? "var(--app-accent-text)" : "#FFF"); padding: 5px 10px; font-size: 11px;"
                                 @onclick='() => { VM.IsNowPlayingExpanded = false; SwitchView("Equalizer"); }'>
                             EQ DSP
@@ -540,9 +550,9 @@
                                        @oninput="(e) => VM.MetadataVM.SearchQuery = e.Value?.ToString() ?? string.Empty" />
                                 @if (VM.MetadataVM.IsAlbumMode)
                                 {
-                                    @foreach (var alb in VM.MetadataVM.FilteredAlbums)
+                                    @foreach (var alb in VM.MetadataVM.FilteredAlbums.Take(80))
                                     {
-                                        <div class="kaki-track-row" style="padding: 6px;" @onclick="() => { VM.MetadataVM.SelectedAlbum = alb; _isPickerOpen = false; }">
+                                        <div @key="alb.Title + alb.Artist" class="kaki-track-row" style="padding: 6px;" @onclick="() => { VM.MetadataVM.SelectedAlbum = alb; _isPickerOpen = false; }">
                                             <div class="kaki-track-info">
                                                 <div class="kaki-track-title" style="font-size: 12px;">@alb.Title</div>
                                                 <div class="kaki-track-sub" style="font-size: 10px;">@alb.Artist · @alb.TrackCountFormatted</div>
@@ -552,9 +562,9 @@
                                 }
                                 else
                                 {
-                                    @foreach (var tr in VM.MetadataVM.FilteredTracks)
+                                    @foreach (var tr in VM.MetadataVM.FilteredTracks.Take(80))
                                     {
-                                        <div class="kaki-track-row" style="padding: 6px;" @onclick="() => { VM.MetadataVM.SelectedTrack = tr; _isPickerOpen = false; }">
+                                        <div @key="tr.FilePath" class="kaki-track-row" style="padding: 6px;" @onclick="() => { VM.MetadataVM.SelectedTrack = tr; _isPickerOpen = false; }">
                                             <div class="kaki-track-info">
                                                 <div class="kaki-track-title" style="font-size: 12px;">@tr.Title</div>
                                                 <div class="kaki-track-sub" style="font-size: 10px;">@tr.Artist · @tr.Album</div>
@@ -585,7 +595,7 @@
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <div class="kaki-form-grid">
                             <div>
                                 <label style="font-size: 11px; color: var(--app-text-subtle);">Título</label>
                                 <input class="kaki-input" @bind="VM.MetadataVM.EditTitle" />
@@ -661,7 +671,7 @@
                             <button class="kaki-btn-chip" @onclick="() => VM.MetadataVM.PickAlbumCoverImageAsync()">Nueva Portada del Álbum</button>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <div class="kaki-form-grid">
                             <div>
                                 <label style="font-size: 11px; color: var(--app-text-subtle);">Nombre del Álbum</label>
                                 <input class="kaki-input" @bind="VM.MetadataVM.EditAlbumTitle" />
@@ -1051,6 +1061,7 @@
 
 @code {
     private readonly HashSet<string> _loadedViews = new() { "Home" };
+    private bool _isSwitchingTab = false;
     private bool _isLrcTabActive = false;
     private bool _isPickerOpen = false;
     private string _newPlaylistName = string.Empty;
@@ -1104,21 +1115,44 @@
     private void SwitchView(string viewName)
     {
         _loadedViews.Add(viewName);
-        switch (viewName)
+        _isSwitchingTab = true;
+        try
         {
-            case "Home": VM.NavigateHome(); break;
-            case "Songs": VM.NavigateSongs(); break;
-            case "Albums": VM.NavigateToAlbums(); break;
-            case "Artists": VM.NavigateToArtists(); break;
-            case "Playlists": VM.NavigateToPlaylists(); break;
-            case "Equalizer": VM.NavigateEqualizer(); break;
-            case "MultiOutput": VM.NavigateMultiOutput(); break;
-            case "Kronatl": VM.NavigateKronatl(); break;
+            switch (viewName)
+            {
+                case "Home": VM.NavigateHome(); break;
+                case "Songs": VM.NavigateSongs(); break;
+                case "Albums": VM.NavigateToAlbums(); break;
+                case "Artists": VM.NavigateToArtists(); break;
+                case "Playlists": VM.NavigateToPlaylists(); break;
+                case "Equalizer": VM.NavigateEqualizer(); break;
+                case "MultiOutput": VM.NavigateMultiOutput(); break;
+                case "Kronatl": VM.NavigateKronatl(); break;
+            }
+        }
+        finally
+        {
+            _isSwitchingTab = false;
         }
     }
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.CurrentSectionTitle))
+            return;
+
+        if (_isSwitchingTab && e.PropertyName == nameof(MainViewModel.CurrentView))
+            return;
+
+        if ((e.PropertyName == nameof(MainViewModel.CurrentPositionSeconds) ||
+             e.PropertyName == nameof(MainViewModel.CurrentPositionFormatted) ||
+             e.PropertyName == nameof(MainViewModel.TotalDurationSeconds) ||
+             e.PropertyName == nameof(MainViewModel.TotalDurationFormatted)) &&
+            !VM.IsNowPlayingExpanded && !VM.IsMiniPlayerMode)
+        {
+            return;
+        }
+
         if (e.PropertyName == nameof(MainViewModel.CurrentView))
         {
             var v = VM.CurrentView?.ToString();
@@ -1127,10 +1161,16 @@
                 _loadedViews.Add(v);
             }
         }
+
+        bool shouldRefreshConstellation = VM.IsNowPlayingExpanded && VM.IsConstellationVisible &&
+            e.PropertyName is nameof(MainViewModel.CurrentTrack)
+                          or nameof(MainViewModel.IsConstellationVisible)
+                          or nameof(MainViewModel.CurrentQueue);
+
         InvokeAsync(async () =>
         {
             StateHasChanged();
-            if (VM.IsNowPlayingExpanded && VM.IsConstellationVisible)
+            if (shouldRefreshConstellation)
             {
                 await RefreshConstellationJsAsync();
             }

@@ -5,11 +5,11 @@
 <div class="p-3">
     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
         <div>
-            <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Todas las Canciones</h2>
+            <h2 style="font-size: 20px; font-weight: 800; margin: 0;">Todas las Canciones</h2>
             <div style="font-size: 12px; color: var(--app-text-subtle);">@VM.LibraryVM.TotalSongsCountFormatted</div>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-            <select class="kaki-input" style="width: auto; min-width: 170px; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 16px;"
+        <div style="display: flex; gap: 8px; align-items: center; width: 100%; max-width: 100%; justify-content: space-between;">
+            <select class="kaki-input" style="flex: 1; min-width: 0; max-width: 220px; padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: 16px;"
                     value="@VM.LibraryVM.SelectedSortIndex"
                     @onchange="OnSortSelectChanged">
                 @for (int i = 0; i < LibraryViewModel.SortModeLabels.Length; i++)
@@ -19,7 +19,7 @@
             </select>
             @if (VM.LibraryVM.FilteredTracks.Any())
             {
-                <button class="kaki-btn-primary" style="padding: 8px 14px; font-size: 12px;"
+                <button class="kaki-btn-primary" style="padding: 8px 14px; font-size: 12px; flex-shrink: 0;"
                         @onclick="() => VM.PlayTrackAsync(VM.LibraryVM.FilteredTracks.First(), VM.LibraryVM.FilteredTracks.ToList())">
                     Reproducir
                 </button>
@@ -41,43 +41,47 @@
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px;">
-        @foreach (var track in VM.LibraryVM.FilteredTracks)
-        {
-            bool isPlayingThis = VM.CurrentTrack != null && (VM.CurrentTrack.Id == track.Id || VM.CurrentTrack.FilePath == track.FilePath);
-            <div class="kaki-track-row @(isPlayingThis ? "playing" : "")"
-                 @onclick="() => PlayTrack(track)">
-                <div class="kaki-track-thumb">
-                    @if (!string.IsNullOrEmpty(track.CoverThumbUrl))
-                    {
-                        <img src="@track.CoverThumbUrl" alt="@track.Title" loading="lazy" decoding="async" />
-                    }
-                    else
-                    {
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-                    }
-                </div>
-
-                <div class="kaki-track-info">
-                    <div class="kaki-track-title">@track.Title</div>
-                    <div class="kaki-track-sub">@track.Artist • @track.Album</div>
-                </div>
-
-                @if (track.HasCamelot)
-                {
-                    <span class="camelot-pill" style="background: @track.CamelotBgColor; color: @track.CamelotFgColor;">@track.CamelotKeyFormatted</span>
+        <Virtualize TItem="Track" Items="VM.LibraryVM.TracksSnapshot" Context="track" ItemSize="62" OverscanCount="6">
+            <ItemContent>
+                @{
+                    bool isPlayingThis = VM.CurrentTrack != null && (VM.CurrentTrack.Id == track.Id || VM.CurrentTrack.FilePath == track.FilePath);
                 }
-                @if (track.HasBpm)
-                {
-                    <span class="bpm-tag">@track.BpmFormatted</span>
-                }
+                <div @key="track.FilePath"
+                     class="kaki-track-row @(isPlayingThis ? "playing" : "")"
+                     @onclick="() => PlayTrack(track)">
+                    <div class="kaki-track-thumb">
+                        @if (!string.IsNullOrEmpty(track.CoverThumbUrl))
+                        {
+                            <img src="@track.CoverThumbUrl" alt="@track.Title" loading="lazy" decoding="async" />
+                        }
+                        else
+                        {
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                        }
+                    </div>
 
-                <div class="kaki-track-duration">@track.DurationFormatted</div>
+                    <div class="kaki-track-info">
+                        <div class="kaki-track-title">@track.Title</div>
+                        <div class="kaki-track-sub">@track.Artist • @track.Album</div>
+                    </div>
 
-                <button class="kaki-icon-btn" @onclick:stopPropagation="true" @onclick="() => OpenMenu(track)" title="Opciones">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
-                </button>
-            </div>
-        }
+                    @if (track.HasCamelot)
+                    {
+                        <span class="camelot-pill" style="background: @track.CamelotBgColor; color: @track.CamelotFgColor;">@track.CamelotKeyFormatted</span>
+                    }
+                    @if (track.HasBpm)
+                    {
+                        <span class="bpm-tag">@track.BpmFormatted</span>
+                    }
+
+                    <div class="kaki-track-duration">@track.DurationFormatted</div>
+
+                    <button class="kaki-icon-btn" @onclick:stopPropagation="true" @onclick="() => OpenMenu(track)" title="Opciones">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                    </button>
+                </div>
+            </ItemContent>
+        </Virtualize>
     </div>
 </div>
 
@@ -90,7 +94,15 @@
     }
 
     private void OnLibPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-        => InvokeAsync(StateHasChanged);
+    {
+        if (e.PropertyName is nameof(LibraryViewModel.FilteredTracks)
+                           or nameof(LibraryViewModel.TotalSongsCountFormatted)
+                           or nameof(LibraryViewModel.SearchQuery)
+                           or nameof(LibraryViewModel.SelectedSortIndex))
+        {
+            InvokeAsync(StateHasChanged);
+        }
+    }
 
     private void OnMainPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

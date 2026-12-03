@@ -14,7 +14,7 @@ namespace KakiEQ_Android.ViewModels
         private readonly DatabaseService _dbService;
         private List<ArtistItem> _allArtists = new();
 
-        public ObservableCollection<ArtistItem> Artists { get; } = new();
+        public BulkObservableCollection<ArtistItem> Artists { get; } = new();
 
         private string _searchQuery = string.Empty;
         public string SearchQuery
@@ -46,47 +46,70 @@ namespace KakiEQ_Android.ViewModels
             var tracks = await _dbService.GetAllTracksAsync(force);
             var albumItems = await Task.Run(() => AlbumHelper.BuildAlbumItems(tracks));
 
-            var artistGroups = new Dictionary<string, (List<Track> tracks, string? cover)>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var track in tracks)
+            var artistList = await Task.Run(() =>
             {
-                var trackArtists = ArtistHelper.SplitArtists(track.Artist);
-                if (trackArtists.Count == 0 && !string.IsNullOrWhiteSpace(track.Artist))
-                    trackArtists.Add(track.Artist);
+                var artistGroups = new Dictionary<string, (List<Track> tracks, string? cover)>(StringComparer.OrdinalIgnoreCase);
 
-                foreach (var artName in trackArtists)
+                foreach (var track in tracks)
                 {
-                    if (string.IsNullOrWhiteSpace(artName)) continue;
+                    var trackArtists = ArtistHelper.SplitArtists(track.Artist);
+                    if (trackArtists.Count == 0 && !string.IsNullOrWhiteSpace(track.Artist))
+                        trackArtists.Add(track.Artist);
 
-                    if (!artistGroups.TryGetValue(artName, out var entry))
+                    foreach (var artName in trackArtists)
                     {
-                        string? customPhoto = _dbService.GetArtistPhotoPath(artName);
-                        string? cover = !string.IsNullOrEmpty(customPhoto) ? customPhoto : track.CoverImagePath;
-                        entry = (new List<Track>(), cover);
-                        artistGroups[artName] = entry;
-                    }
+                        if (string.IsNullOrWhiteSpace(artName)) continue;
 
-                    entry.tracks.Add(track);
-                    if (string.IsNullOrEmpty(entry.cover) && !string.IsNullOrEmpty(track.CoverImagePath))
-                    {
-                        entry.cover = track.CoverImagePath;
-                        artistGroups[artName] = entry;
+                        if (!artistGroups.TryGetValue(artName, out var entry))
+                        {
+                            string? customPhoto = _dbService.GetArtistPhotoPath(artName);
+                            string? cover = !string.IsNullOrEmpty(customPhoto) ? customPhoto : track.CoverImagePath;
+                            entry = (new List<Track>(), cover);
+                            artistGroups[artName] = entry;
+                        }
+
+                        entry.tracks.Add(track);
+                        if (string.IsNullOrEmpty(entry.cover) && !string.IsNullOrEmpty(track.CoverImagePath))
+                        {
+                            entry.cover = track.CoverImagePath;
+                            artistGroups[artName] = entry;
+                        }
                     }
                 }
-            }
 
-            var artistList = new List<ArtistItem>(artistGroups.Count);
-            foreach (var kvp in artistGroups.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                int albumCount = albumItems.Count(a => AlbumHelper.AlbumBelongsToArtist(a, kvp.Key));
-                artistList.Add(new ArtistItem
+                // Pre-index album counts in O(total album tracks) instead of O(artists * albums)
+                var albumCountByArtist = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var alb in albumItems)
                 {
-                    Name = kvp.Key,
-                    TrackCount = kvp.Value.tracks.Count,
-                    AlbumCount = Math.Max(1, albumCount),
-                    CoverImagePath = kvp.Value.cover
-                });
-            }
+                    var albumArtists = new HashSet<string>(ArtistHelper.SplitArtists(alb.Artist), StringComparer.OrdinalIgnoreCase);
+                    foreach (var t in alb.Tracks)
+                    {
+                        foreach (var a in ArtistHelper.SplitArtists(t.Artist)) albumArtists.Add(a);
+                    }
+                    foreach (var artName in albumArtists)
+                    {
+                        if (artistGroups.ContainsKey(artName) && AlbumHelper.AlbumBelongsToArtist(alb, artName))
+                        {
+                            albumCountByArtist[artName] = albumCountByArtist.GetValueOrDefault(artName) + 1;
+                        }
+                    }
+                }
+
+                var list = new List<ArtistItem>(artistGroups.Count);
+                foreach (var kvp in artistGroups.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    int albumCount = albumCountByArtist.GetValueOrDefault(kvp.Key);
+                    list.Add(new ArtistItem
+                    {
+                        Name = kvp.Key,
+                        TrackCount = kvp.Value.tracks.Count,
+                        AlbumCount = Math.Max(1, albumCount),
+                        CoverImagePath = kvp.Value.cover
+                    });
+                }
+
+                return list;
+            });
 
             RunOnUIThread(() =>
             {
@@ -105,11 +128,7 @@ namespace KakiEQ_Android.ViewModels
             }
 
             var filtered = query.ToList();
-            Artists.Clear();
-            foreach (var a in filtered)
-            {
-                Artists.Add(a);
-            }
+            Artists.ReplaceAll(filtered);
             OnPropertyChanged(nameof(TotalArtistsCountFormatted));
         }
 
