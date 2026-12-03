@@ -480,9 +480,9 @@ namespace KakiEQ_Android.Services.Audio
         public Task PauseAsync()
         {
             _isPlaying = false;
-            _pausedByFocusLoss = false;
             _multiOutput.NotifyPlaybackState(false);
 #if ANDROID
+            _pausedByFocusLoss = false;
             try { _audioTrack?.Pause(); } catch { }
             try { if (_wakeLock?.IsHeld == true) _wakeLock.Release(); } catch { }
 #endif
@@ -493,7 +493,6 @@ namespace KakiEQ_Android.Services.Audio
         public Task StopAsync()
         {
             _isPlaying = false;
-            _pausedByFocusLoss = false;
             _multiOutput.NotifyPlaybackState(false);
             _multiOutput.FlushSecondaryBuffers();
             lock (_deckLock)
@@ -510,6 +509,7 @@ namespace KakiEQ_Android.Services.Audio
             }
             _primaryEqBank.ResetStates();
 #if ANDROID
+            _pausedByFocusLoss = false;
             try { _audioTrack?.Pause(); _audioTrack?.Flush(); } catch { }
             AbandonAndroidAudioFocus();
             try { if (_wakeLock?.IsHeld == true) _wakeLock.Release(); } catch { }

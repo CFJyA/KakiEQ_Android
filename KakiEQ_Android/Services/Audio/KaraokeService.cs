@@ -11,8 +11,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using KakiEQ_Android.Models;
 using Microsoft.Maui.Storage;
+#if ANDROID || WINDOWS
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+#endif
 
 namespace KakiEQ_Android.Services.Audio
 {
@@ -24,6 +26,7 @@ namespace KakiEQ_Android.Services.Audio
     /// </summary>
     public static class KaraokeService
     {
+#if ANDROID || WINDOWS
         private const string ModelDownloadUrl = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_1_9703.onnx";
         private const int TargetSampleRate = 44100;
         private const int Nfft = 6144; // 3 * 2048
@@ -34,6 +37,7 @@ namespace KakiEQ_Android.Services.Audio
         private const int ChunkSize = HopLength * (DimT - 1); // 261120
         private const int GenSize = ChunkSize - 2 * Trim;     // 254976
         private const int RfftBins = Nfft / 2 + 1;            // 3073
+#endif
 
         private static string GetBaseDir()
         {
@@ -50,13 +54,16 @@ namespace KakiEQ_Android.Services.Audio
 
         private static readonly ConcurrentDictionary<string, bool> CachedKeys = new();
         private static readonly SemaphoreSlim JobSerializationLock = new(1, 1);
+#if ANDROID || WINDOWS
         private static readonly object SessionLock = new();
         private static InferenceSession? _onnxSession;
+#endif
 
         private static readonly ConcurrentQueue<Track> HighPriorityQueue = new();
         private static readonly object PreloadLock = new();
         private static bool _isPreloaderRunning = false;
 
+#if ANDROID || WINDOWS
         // Precomputed exact 6144-point periodic Hann & 3x2048 mixed-radix FFT tables
         private static readonly float[] HannWindow6144 = BuildPeriodicHann(Nfft);
         private static readonly int[] BitRev2048 = BuildBitRev(2048);
@@ -66,8 +73,13 @@ namespace KakiEQ_Android.Services.Audio
         private static readonly float[] Stage1Sin = BuildMixedRadixSin(2048, 1);
         private static readonly float[] Stage2Cos = BuildMixedRadixCos(2048, 2);
         private static readonly float[] Stage2Sin = BuildMixedRadixSin(2048, 2);
+#endif
 
+#if ANDROID || WINDOWS
         public static event EventHandler<Track>? TrackKaraokeReady;
+#else
+        public static event EventHandler<Track>? TrackKaraokeReady { add { } remove { } }
+#endif
 
         static KaraokeService()
         {
@@ -164,6 +176,7 @@ namespace KakiEQ_Android.Services.Audio
                     return existing;
                 }
 
+#if ANDROID || WINDOWS
                 string? modelPath = await EnsureOnnxModelDownloadedAsync(progress, statusCallback, cancellationToken);
                 if (string.IsNullOrEmpty(modelPath) || !File.Exists(modelPath))
                 {
@@ -183,6 +196,10 @@ namespace KakiEQ_Android.Services.Audio
                     TrackKaraokeReady?.Invoke(null, track);
                     return resultPath;
                 }
+#else
+                _ = statusCallback;
+                _ = targetKinstPath;
+#endif
 
                 return null;
             }
@@ -231,6 +248,7 @@ namespace KakiEQ_Android.Services.Audio
             }
         }
 
+#if ANDROID || WINDOWS
         private static async Task<string?> EnsureOnnxModelDownloadedAsync(
             IProgress<int>? progress,
             Action<string>? statusCallback,
@@ -793,5 +811,6 @@ namespace KakiEQ_Android.Services.Audio
             for (int k = 0; k < subN; k++) s[k] = MathF.Sin(-2f * MathF.PI * r * k / (3f * subN));
             return s;
         }
+#endif
     }
 }
