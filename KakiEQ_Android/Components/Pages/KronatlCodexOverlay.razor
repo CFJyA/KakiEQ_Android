@@ -1,0 +1,272 @@
+@inject MainViewModel VM
+
+@if (VM.IsCodexOpen && VM.ActiveCodexSeason is { } season)
+{
+    var stats = season.Stats;
+    <div class="kronatl-codex-backdrop" @onclick="Close">
+        <div class="kronatl-story-frame"
+             @onclick:stopPropagation="true"
+             style="background: linear-gradient(145deg, @season.BackgroundGradientStart, @season.BackgroundGradientEnd); --accent: @season.AccentColor;">
+
+            <!-- Particles watermark -->
+            @if (!string.IsNullOrEmpty(season.ParticlesImagePath))
+            {
+                <img src="@season.ParticlesImagePath" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.25; pointer-events: none;" />
+            }
+
+            <!-- 8 Story Segments Progress Bar -->
+            <div class="kronatl-progress-row">
+                @for (int s = 0; s < 8; s++)
+                {
+                    int slideIdx = s;
+                    <div class="kronatl-progress-seg @(slideIdx < _slideIndex ? "done" : (slideIdx == _slideIndex ? "active" : ""))"
+                         style="cursor: pointer;"
+                         @onclick="() => _slideIndex = slideIdx"></div>
+                }
+            </div>
+
+            <!-- Header Toolbar -->
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 8px 16px; z-index: 5;">
+                <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: @season.SecondaryAccentColor;">
+                    @season.SeasonalBadgeText (@(_slideIndex + 1)/8)
+                </div>
+                <button class="kaki-icon-btn" style="background: rgba(0,0,0,0.45); color: #FFFFFF; width: 32px; height: 32px; border-radius: 16px;" @onclick="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+
+            <!-- Story Slides (0..7) -->
+            <div class="kronatl-slide-body">
+                @if (_slideIndex == 0)
+                {
+                    <div style="text-align: center;">
+                        @if (!string.IsNullOrEmpty(season.EmblemImagePath))
+                        {
+                            <img src="@season.EmblemImagePath" style="width: 116px; height: 116px; object-fit: contain; margin-bottom: 14px; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.6));" />
+                        }
+                        <span class="release-badge" style="background: rgba(255,255,255,0.12); color: @season.SecondaryAccentColor; border-color: @season.AccentColor;">@season.LoreBadgeText</span>
+                        <h1 class="font-aztec" style="font-size: 32px; color: #FFFFFF; margin: 10px 0 6px 0;">@season.Title</h1>
+                        <div style="font-size: 13px; color: rgba(255,255,255,0.75); margin-bottom: 14px;">@season.Subtitle</div>
+                        <p style="font-size: 13px; color: rgba(255,255,255,0.88); line-height: 1.5; max-width: 420px; margin: 0 auto 14px auto;">@season.LoreDescription</p>
+                        <div style="font-style: italic; font-size: 11px; color: @season.TertiaryAccentColor;">"@season.SubtitleQuote"</div>
+                    </div>
+                }
+                else if (_slideIndex == 1)
+                {
+                    <div style="text-align: center;">
+                        <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">TIEMPO VIBRANDO</div>
+                        <div class="font-aztec" style="font-size: 48px; color: #FFFFFF; margin: 14px 0 8px 0;">@stats.TotalListeningFormatted</div>
+                        <div style="font-size: 14px; color: rgba(255,255,255,0.8);">@stats.TotalListeningMinutes minutos de flujo acústico ininterrumpido</div>
+                        <div style="margin-top: 24px; padding: 14px; border-radius: 16px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12);">
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.65);">PULSO CARDINAL PROMEDIO</div>
+                            <div style="font-size: 24px; font-weight: 800; color: @season.AccentColor; margin-top: 2px;">@stats.AverageBpm BPM</div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 2px;">@stats.BpmRhythmDescription</div>
+                        </div>
+                    </div>
+                }
+                else if (_slideIndex == 2)
+                {
+                    <div style="text-align: center;">
+                        <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">PISTA DEL ALMA</div>
+                        @if (!string.IsNullOrEmpty(stats.TopTrackCoverUrl))
+                        {
+                            <img src="@stats.TopTrackCoverUrl" style="width: 170px; height: 170px; border-radius: 20px; object-fit: cover; margin: 14px auto; box-shadow: 0 12px 32px rgba(0,0,0,0.6);" />
+                        }
+                        <h2 style="font-size: 22px; font-weight: 800; color: #FFF; margin: 6px 0 2px 0;">@stats.TopTrackTitle</h2>
+                        <div style="font-size: 14px; color: @season.AccentColor; font-weight: 600;">@stats.TopTrackArtist</div>
+                        <div style="display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+                            <span class="release-badge" style="background: rgba(255,255,255,0.12); color: #FFF;">@stats.TopTrackPlayCount reproducciones</span>
+                            @if (!string.IsNullOrEmpty(stats.TopTrackCamelotKey))
+                            {
+                                <span class="camelot-pill" style="background: @CamelotColorConverter.GetHexColor(stats.TopTrackCamelotKey); color: @CamelotColorConverter.GetForegroundHex(stats.TopTrackCamelotKey);">@stats.TopTrackCamelotKey</span>
+                            }
+                            <span class="release-badge" style="background: rgba(255,255,255,0.12); color: #FFF;">@stats.TopTrackBpm BPM</span>
+                        </div>
+                        @if (stats.TopTrack != null)
+                        {
+                            <button class="kaki-btn-primary" style="margin-top: 16px; background: @season.AccentColor; color: #000;"
+                                    @onclick="() => VM.PlayTrackAsync(stats.TopTrack)">Escuchar Ahora</button>
+                        }
+                    </div>
+                }
+                else if (_slideIndex == 3)
+                {
+                    <div>
+                        <div style="text-align: center; margin-bottom: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">ARTISTA REFUGIO</div>
+                            @if (!string.IsNullOrEmpty(stats.TopArtistPhotoUrl))
+                            {
+                                <img src="@stats.TopArtistPhotoUrl" style="width: 96px; height: 96px; border-radius: 48px; object-fit: cover; margin: 10px auto; border: 2px solid @season.AccentColor;" />
+                            }
+                            <div class="font-aztec" style="font-size: 24px; color: #FFF;">@stats.TopArtist</div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.75);">@stats.TopArtistTimeFormatted en sintonía</div>
+                        </div>
+
+                        <div style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.65); margin-bottom: 6px;">TOP 5 ARTISTAS</div>
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            @foreach (var art in stats.Top5Artists)
+                            {
+                                <div style="display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.32); padding: 8px 12px; border-radius: 12px;">
+                                    <span style="font-weight: 800; color: @season.AccentColor; width: 18px;">#@art.Rank</span>
+                                    <span style="flex: 1; font-weight: 600; color: #FFF; font-size: 13px;">@art.Name</span>
+                                    <span style="font-size: 11px; color: rgba(255,255,255,0.7);">@art.TimeFormatted</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (_slideIndex == 4)
+                {
+                    <div>
+                        <div style="text-align: center; margin-bottom: 14px;">
+                            <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">ESPECTRO ARMÓNICO Y TOP 5</div>
+                            <div style="display: flex; justify-content: center; gap: 8px; margin-top: 8px;">
+                                <span class="camelot-pill" style="font-size: 14px; padding: 4px 12px; background: @CamelotColorConverter.GetHexColor(stats.DominantCamelotKey); color: @CamelotColorConverter.GetForegroundHex(stats.DominantCamelotKey);">@stats.DominantCamelotKey</span>
+                                @if (!string.IsNullOrEmpty(stats.SecondaryCamelotKey))
+                                {
+                                    <span class="camelot-pill" style="font-size: 14px; padding: 4px 12px; background: @CamelotColorConverter.GetHexColor(stats.SecondaryCamelotKey); color: @CamelotColorConverter.GetForegroundHex(stats.SecondaryCamelotKey);">@stats.SecondaryCamelotKey</span>
+                                }
+                            </div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.78); margin-top: 6px;">@stats.CamelotMoodDescription</div>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            @foreach (var tr in stats.Top5Tracks)
+                            {
+                                <div style="display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.32); padding: 8px 12px; border-radius: 12px;">
+                                    <span style="font-weight: 800; color: @season.AccentColor; width: 18px;">#@tr.Rank</span>
+                                    <div style="flex: 1; min-width: 0;">
+                                        <div style="font-weight: 600; color: #FFF; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@tr.Title</div>
+                                        <div style="font-size: 11px; color: rgba(255,255,255,0.68);">@tr.Artist</div>
+                                    </div>
+                                    <span style="font-size: 11px; font-weight: 700; color: @season.SecondaryAccentColor;">@tr.PlayCount ▶</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (_slideIndex == 5)
+                {
+                    <div style="text-align: center;">
+                        <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">PICO DE OBSIDIANA & ÁLBUM PURO</div>
+                        <div style="margin: 12px 0; padding: 14px; border-radius: 16px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12);">
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.65);">DÍA MÁS INTENSO DE LA TEMPORADA</div>
+                            <div class="font-aztec" style="font-size: 22px; color: #FFF; margin-top: 4px;">@stats.ObsidianPeakDateFormatted</div>
+                            <div style="font-size: 13px; color: @season.AccentColor; font-weight: 700;">@stats.ObsidianPeakHoursFormatted</div>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(stats.PureAlbumCoverUrl))
+                        {
+                            <img src="@stats.PureAlbumCoverUrl" style="width: 120px; height: 120px; border-radius: 16px; object-fit: cover; margin: 10px auto;" />
+                        }
+                        <div style="font-size: 16px; font-weight: 800; color: #FFF;">@stats.PureAlbumTitle</div>
+                        <div style="font-size: 12px; color: rgba(255,255,255,0.75);">@stats.PureAlbumArtist · @stats.PureAlbumPlaysCount reproducciones</div>
+                    </div>
+                }
+                else if (_slideIndex == 6)
+                {
+                    <div style="text-align: center;">
+                        <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">FIDELIDAD AUDIÓFILA</div>
+                        <div class="font-aztec" style="font-size: 56px; color: @season.AccentColor; margin: 14px 0 4px 0;">@stats.LosslessPercentage%</div>
+                        <div style="font-size: 14px; font-weight: 700; color: #FFF;">Audio Sin Pérdida / Hi-Res</div>
+                        <div style="font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 8px;">@stats.TechnicalFormatBreakdown</div>
+                        <div style="width: 100%; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.12); margin-top: 18px; overflow: hidden;">
+                            <div style="width: @stats.LosslessPercentage%; height: 100%; background: linear-gradient(90deg, @season.AccentColor, @season.SecondaryAccentColor);"></div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div style="text-align: center;">
+                        <div style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; color: @season.SecondaryAccentColor;">RESUMEN FINAL KRONATL</div>
+                        <h2 class="font-aztec" style="font-size: 26px; color: #FFF; margin: 6px 0 12px 0;">@season.Title</h2>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin-bottom: 18px;">
+                            <div style="background: rgba(0,0,0,0.35); padding: 10px; border-radius: 12px;">
+                                <div style="font-size: 10px; color: rgba(255,255,255,0.6);">TIEMPO TOTAL</div>
+                                <div style="font-size: 15px; font-weight: 800; color: #FFF;">@stats.TotalListeningFormatted</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.35); padding: 10px; border-radius: 12px;">
+                                <div style="font-size: 10px; color: rgba(255,255,255,0.6);">ARTISTA REFUGIO</div>
+                                <div style="font-size: 15px; font-weight: 800; color: #FFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@stats.TopArtist</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.35); padding: 10px; border-radius: 12px;">
+                                <div style="font-size: 10px; color: rgba(255,255,255,0.6);">ESPECTRO ARMÓNICO</div>
+                                <div style="font-size: 15px; font-weight: 800; color: @season.AccentColor;">@stats.CamelotSpectrumFormatted</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.35); padding: 10px; border-radius: 12px;">
+                                <div style="font-size: 10px; color: rgba(255,255,255,0.6);">FIDELIDAD</div>
+                                <div style="font-size: 15px; font-weight: 800; color: @season.SecondaryAccentColor;">@stats.LosslessPercentage% Hi-Res</div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; gap: 10px;">
+                            <button class="kaki-btn-primary" style="background: @season.AccentColor; color: #000;" disabled="@_isExporting"
+                                    @onclick="ExportPosterAsync">
+                                @(_isExporting ? "Renderizando Póster 1920x1080..." : "Exportar Póster 1920x1080 PNG")
+                            </button>
+                            <button class="kaki-btn-secondary" style="background: rgba(255,255,255,0.1); color: #FFF; border-color: rgba(255,255,255,0.25);"
+                                    @onclick="() => VM.KronatlVM.SaveSeasonPlaylistAsync(season)">
+                                Guardar Playlist Top 30
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Story Bottom Navigation -->
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px 18px 18px; z-index: 5;">
+                <button class="kaki-btn-chip" style="background: rgba(0,0,0,0.4); color: #FFF; border-color: rgba(255,255,255,0.2);"
+                        disabled="@(_slideIndex == 0)" @onclick="PrevSlide">
+                    ‹ Anterior
+                </button>
+                <div style="font-size: 11px; color: rgba(255,255,255,0.65);">Toca para avanzar</div>
+                <button class="kaki-btn-chip" style="background: @season.AccentColor; color: #000; border: none;"
+                        @onclick="NextSlide">
+                    @(_slideIndex == 7 ? "Cerrar" : "Siguiente ›")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private int _slideIndex = 0;
+    private bool _isExporting = false;
+
+    protected override void OnParametersSet()
+    {
+        if (!VM.IsCodexOpen) _slideIndex = 0;
+    }
+
+    private void PrevSlide()
+    {
+        if (_slideIndex > 0) _slideIndex--;
+    }
+
+    private void NextSlide()
+    {
+        if (_slideIndex < 7) _slideIndex++;
+        else Close();
+    }
+
+    private void Close()
+    {
+        _slideIndex = 0;
+        VM.CloseKronatlCodex();
+    }
+
+    private async Task ExportPosterAsync()
+    {
+        if (VM.ActiveCodexSeason == null || _isExporting) return;
+        _isExporting = true;
+        try
+        {
+            await VM.KronatlVM.ExportSeasonPosterAsync(VM.ActiveCodexSeason);
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+}

@@ -12,6 +12,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <EnableDefaultCssItems>false</EnableDefaultCssItems>
         <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
         <!-- Enable XAML source generation for faster build times and improved performance. -->
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
@@ -28,10 +29,13 @@
         <AndroidIncludeDebugSymbols>true</AndroidIncludeDebugSymbols>
         <AndroidPackageFormats>apk</AndroidPackageFormats>
         <AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
+        <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
+        <TrimMode Condition="'$(Configuration)' == 'Release'">partial</TrimMode>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-        <ApplicationVersion>1</ApplicationVersion>
+        <ApplicationDisplayVersion>2.0.2</ApplicationDisplayVersion>
+        <ApplicationVersion>2</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
         <WindowsPackageType>None</WindowsPackageType>
@@ -65,7 +69,13 @@
         <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.110" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.13" />
+        <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
         <PackageReference Include="TagLibSharp" Version="2.3.0" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Configuration)' == 'Release'">
+        <TrimmerRootAssembly Include="KakiEQ_Android" />
+        <TrimmerRootAssembly Include="TagLibSharp" />
     </ItemGroup>
 
 </Project>

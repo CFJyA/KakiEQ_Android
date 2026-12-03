@@ -32,9 +32,31 @@ namespace KakiEQ_Android.Models
         private string? _coverImagePath;
         public string? CoverImagePath
         {
-            get => _coverImagePath;
-            set { _coverImagePath = value; OnPropertyChanged(); }
+            get => Helpers.ImageHelper.EnsureDisplayableImage(_coverImagePath);
+            set
+            {
+                if (_coverImagePath != value)
+                {
+                    _coverImagePath = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(CoverCardUrl));
+                    OnPropertyChanged(nameof(CoverThumbUrl));
+                    OnPropertyChanged(nameof(CoverHeroUrl));
+                }
+            }
         }
+
+        [JsonIgnore]
+        public string? CoverCardUrl => Helpers.CoverImageHelper.GetImageUrl(_coverImagePath, Helpers.CoverImageSize.Card);
+
+        [JsonIgnore]
+        public string? CoverThumbUrl => Helpers.CoverImageHelper.GetImageUrl(_coverImagePath, Helpers.CoverImageSize.Thumb);
+
+        [JsonIgnore]
+        public string? CoverHeroUrl => Helpers.CoverImageHelper.GetImageUrl(_coverImagePath, Helpers.CoverImageSize.Hero);
+
+        [JsonIgnore]
+        public bool IsKronatlPlaylist => Name?.StartsWith("Kronatl:", StringComparison.OrdinalIgnoreCase) == true;
 
         private string _description = string.Empty;
         public string Description

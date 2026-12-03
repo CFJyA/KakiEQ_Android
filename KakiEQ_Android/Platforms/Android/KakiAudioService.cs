@@ -4,6 +4,7 @@ using System.IO;
 using Android.App;
 using Android.Content;
 using Android.Graphics;
+using Android.Media;
 using Android.Media.Session;
 using Android.OS;
 using KakiEQ_Android.Models;
@@ -23,15 +24,19 @@ namespace KakiEQ_Android.Platforms.Android
         public const string ActionPrevious = "com.codexyolpaki.kakieq.PREVIOUS";
         public const string ActionStop = "com.codexyolpaki.kakieq.STOP";
 
+        public static KakiAudioService? Instance { get; private set; }
+
         private MediaSession? _mediaSession;
 
         public override void OnCreate()
         {
             base.OnCreate();
+            Instance = this;
             try
             {
                 CreateNotificationChannel();
                 _mediaSession = new MediaSession(this, "KakiEQ_MediaSession");
+                _mediaSession.SetCallback(new KakiMediaSessionCallback(this));
                 _mediaSession.Active = true;
             }
             catch (Exception ex)
@@ -46,8 +51,10 @@ namespace KakiEQ_Android.Platforms.Android
             {
                 try
                 {
-                    var channel = new NotificationChannel(ChannelId, "Reproducción Kaki EQ", NotificationImportance.Low);
-                    channel.Description = "Controles de reproducción de audio de Kaki EQ";
+                    var channel = new NotificationChannel(ChannelId, "Reproducción Kaki EQ", NotificationImportance.Low)
+                    {
+                        Description = "Controles de reproducción y pantalla de bloqueo de Kaki EQ"
+                    };
                     channel.SetShowBadge(false);
                     var manager = (NotificationManager?)GetSystemService(NotificationService);
                     manager?.CreateNotificationChannel(channel);
@@ -80,6 +87,7 @@ namespace KakiEQ_Android.Platforms.Android
                 }
                 else if (action == ActionStop)
                 {
+                    _ = vm?.StopAsync();
                     StopForeground(StopForegroundFlags.Remove);
                     StopSelf();
                     return StartCommandResult.NotSticky;
@@ -102,15 +110,27 @@ namespace KakiEQ_Android.Platforms.Android
                 var track = vm?.CurrentTrack;
                 bool isPlaying = vm?.IsPlaying ?? false;
 
-                if (track == null || !isPlaying)
+                if (track == null)
                 {
-                    // Do not hold foreground if nothing is actively playing
                     StopForeground(StopForegroundFlags.Remove);
                     return;
                 }
 
                 string title = !string.IsNullOrWhiteSpace(track.Title) ? track.Title : "Kaki EQ";
                 string artist = !string.IsNullOrWhiteSpace(track.Artist) ? track.Artist : "Reproductor de música";
+                Bitmap? coverBitmap = null;
+
+                if (!string.IsNullOrEmpty(track.CoverImagePath) && File.Exists(track.CoverImagePath))
+                {
+                    try
+                    {
+                        var opts = new BitmapFactory.Options { InSampleSize = 2 };
+                        coverBitmap = BitmapFactory.DecodeFile(track.CoverImagePath, opts) ?? BitmapFactory.DecodeFile(track.CoverImagePath);
+                    }
+                    catch { }
+                }
+
+                UpdateMediaSession(track, isPlaying, vm, coverBitmap);
 
                 var openIntent = new Intent(this, typeof(MainActivity));
                 openIntent.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
@@ -129,22 +149,14 @@ namespace KakiEQ_Android.Platforms.Android
                 var pendingNext = PendingIntent.GetService(this, 3, nextIntent,
                     PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
 
-                Notification.Builder builder;
-                if (OperatingSystem.IsAndroidVersionAtLeast(26))
-                {
-                    builder = new Notification.Builder(this, ChannelId);
-                }
-                else
-                {
-#pragma warning disable CA1416
-                    builder = new Notification.Builder(this);
-#pragma warning restore CA1416
-                }
+                Notification.Builder builder = OperatingSystem.IsAndroidVersionAtLeast(26)
+                    ? new Notification.Builder(this, ChannelId)
+                    : new Notification.Builder(this);
 
                 builder
                     .SetContentTitle(title)
                     .SetContentText(artist)
-                    .SetSubText("Kaki EQ")
+                    .SetSubText(string.IsNullOrWhiteSpace(track.Album) ? "Kaki EQ" : track.Album)
                     .SetSmallIcon(global::Android.Resource.Drawable.IcMediaPlay)
                     .SetContentIntent(pendingOpen)
                     .SetVisibility(NotificationVisibility.Public)
@@ -173,29 +185,26 @@ namespace KakiEQ_Android.Platforms.Android
                     builder.SetStyle(mediaStyle);
                 }
 
-                if (!string.IsNullOrEmpty(track.CoverImagePath) && File.Exists(track.CoverImagePath))
+                if (coverBitmap != null)
                 {
-                    try
-                    {
-                        var bitmap = BitmapFactory.DecodeFile(track.CoverImagePath);
-                        if (bitmap != null)
-                        {
-                            builder.SetLargeIcon(bitmap);
-                        }
-                    }
-                    catch { }
+                    builder.SetLargeIcon(coverBitmap);
                 }
 
                 var notification = builder.Build();
                 if (notification != null)
                 {
-                    if (OperatingSystem.IsAndroidVersionAtLeast(29))
+                    if (isPlaying)
                     {
-                        StartForeground(NotificationId, notification, global::Android.Content.PM.ForegroundService.TypeMediaPlayback);
+                        if (OperatingSystem.IsAndroidVersionAtLeast(29))
+                            StartForeground(NotificationId, notification, global::Android.Content.PM.ForegroundService.TypeMediaPlayback);
+                        else
+                            StartForeground(NotificationId, notification);
                     }
                     else
                     {
-                        StartForeground(NotificationId, notification);
+                        StopForeground(StopForegroundFlags.Detach);
+                        var mgr = (NotificationManager?)GetSystemService(NotificationService);
+                        mgr?.Notify(NotificationId, notification);
                     }
                 }
             }
@@ -205,15 +214,94 @@ namespace KakiEQ_Android.Platforms.Android
             }
         }
 
+        private void UpdateMediaSession(Track track, bool isPlaying, MainViewModel? vm, Bitmap? coverBitmap)
+        {
+            if (_mediaSession == null) return;
+            try
+            {
+                long durationMs = (long)Math.Max(0, track.Duration.TotalMilliseconds);
+                long posMs = vm != null ? (long)Math.Max(0, vm.CurrentPositionSeconds * 1000.0) : 0L;
+
+                var metaBuilder = new MediaMetadata.Builder()!
+                    .PutString(MediaMetadata.MetadataKeyTitle, track.Title ?? "Kaki EQ")!
+                    .PutString(MediaMetadata.MetadataKeyArtist, track.Artist ?? "Desconocido")!
+                    .PutString(MediaMetadata.MetadataKeyAlbum, track.Album ?? string.Empty)!
+                    .PutLong(MediaMetadata.MetadataKeyDuration, durationMs)!;
+
+                if (coverBitmap != null)
+                {
+                    metaBuilder.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, coverBitmap);
+                    metaBuilder.PutBitmap(MediaMetadata.MetadataKeyArt, coverBitmap);
+                }
+
+                _mediaSession.SetMetadata(metaBuilder.Build());
+
+                long actions = PlaybackState.ActionPlay |
+                               PlaybackState.ActionPause |
+                               PlaybackState.ActionPlayPause |
+                               PlaybackState.ActionSkipToNext |
+                               PlaybackState.ActionSkipToPrevious |
+                               PlaybackState.ActionSeekTo |
+                               PlaybackState.ActionStop;
+
+                var stateBuilder = new PlaybackState.Builder()!
+                    .SetActions(actions)!
+                    .SetState(isPlaying ? PlaybackStateCode.Playing : PlaybackStateCode.Paused, posMs, isPlaying ? 1.0f : 0.0f)!;
+
+                _mediaSession.SetPlaybackState(stateBuilder.Build());
+            }
+            catch { }
+        }
+
+        private sealed class KakiMediaSessionCallback : MediaSession.Callback
+        {
+            private readonly KakiAudioService _service;
+            public KakiMediaSessionCallback(KakiAudioService service) => _service = service;
+
+            public override void OnPlay()
+            {
+                MainViewModel.Instance?.PlayPauseCommand.Execute(null);
+                _service.UpdateNotification();
+            }
+
+            public override void OnPause()
+            {
+                MainViewModel.Instance?.PlayPauseCommand.Execute(null);
+                _service.UpdateNotification();
+            }
+
+            public override void OnSkipToNext()
+            {
+                MainViewModel.Instance?.NextCommand.Execute(null);
+                _service.UpdateNotification();
+            }
+
+            public override void OnSkipToPrevious()
+            {
+                MainViewModel.Instance?.PreviousCommand.Execute(null);
+                _service.UpdateNotification();
+            }
+
+            public override void OnSeekTo(long pos)
+            {
+                MainViewModel.Instance?.SeekToSeconds(pos / 1000.0);
+                _service.UpdateNotification();
+            }
+
+            public override void OnStop()
+            {
+                _ = MainViewModel.Instance?.StopAsync();
+                _service.StopForeground(StopForegroundFlags.Remove);
+                _service.StopSelf();
+            }
+        }
+
         public override IBinder? OnBind(Intent? intent) => null;
 
         public override void OnDestroy()
         {
-            try
-            {
-                _mediaSession?.Release();
-            }
-            catch { }
+            Instance = null;
+            try { _mediaSession?.Release(); } catch { }
             base.OnDestroy();
         }
     }

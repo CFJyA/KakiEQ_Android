@@ -13,9 +13,20 @@ namespace KakiEQ_Android.ViewModels
     public class LibraryViewModel : ViewModelBase
     {
         private readonly DatabaseService _dbService;
-        private List<Track> _allTracksCache = new();
 
+        public BulkObservableCollection<Track> AllTracks { get; } = new();
         public ObservableCollection<Track> FilteredTracks { get; } = new();
+
+        public static readonly string[] SortModeLabels =
+        {
+            "Título (A-Z)",
+            "Título (Z-A)",
+            "Artista / Álbum",
+            "Año",
+            "Duración",
+            "BPM Progresivo",
+            "Orden Armónico (Camelot)"
+        };
 
         private string _searchQuery = string.Empty;
         public string SearchQuery
@@ -27,7 +38,7 @@ namespace KakiEQ_Android.ViewModels
                 {
                     _searchQuery = value;
                     OnPropertyChanged();
-                    ApplyFilterAndSort();
+                    FilterAndSortTracks();
                 }
             }
         }
@@ -38,121 +49,121 @@ namespace KakiEQ_Android.ViewModels
             get => _selectedSortIndex;
             set
             {
-                if (_selectedSortIndex != value)
+                int clamped = Math.Clamp(value, 0, SortModeLabels.Length - 1);
+                if (_selectedSortIndex != clamped)
                 {
-                    _selectedSortIndex = value;
+                    _selectedSortIndex = clamped;
                     OnPropertyChanged();
-                    ApplyFilterAndSort();
+                    OnPropertyChanged(nameof(SelectedSortLabel));
+                    FilterAndSortTracks();
                 }
             }
         }
 
-        public ICommand ShuffleAllCommand { get; }
+        public string SelectedSortLabel => SortModeLabels[Math.Clamp(_selectedSortIndex, 0, SortModeLabels.Length - 1)];
 
-        public void Refresh(bool force = true) => _ = LoadLibraryAsync(force);
-        public void LoadData(bool force = false) => _ = LoadLibraryAsync(force);
+        public string TotalSongsCountFormatted => $"{FilteredTracks.Count} {(FilteredTracks.Count == 1 ? "canción" : "canciones")}";
+
+        public ICommand RefreshCommand { get; }
+        public ICommand CycleSortCommand { get; }
 
         public LibraryViewModel(DatabaseService dbService)
         {
             _dbService = dbService;
-            ShuffleAllCommand = new RelayCommand(ShuffleAll);
-            _ = LoadLibraryAsync(false);
+            RefreshCommand = new RelayCommand(async () => await LoadLibraryAsync(force: true));
+            CycleSortCommand = new RelayCommand(() =>
+            {
+                SelectedSortIndex = (SelectedSortIndex + 1) % SortModeLabels.Length;
+            });
+            LoadData();
         }
+
+        public void LoadData(bool force = false) => _ = LoadLibraryAsync(force);
 
         public async Task LoadLibraryAsync(bool force = false)
         {
-            if (!force && _allTracksCache.Count > 0 && FilteredTracks.Count > 0)
-                return;
-
-            _allTracksCache = await _dbService.GetAllTracksAsync(force);
-            ApplyFilterAndSort();
-        }
-
-        private void ApplyFilterAndSort()
-        {
-            var query = _allTracksCache.AsEnumerable();
-
-            if (!string.IsNullOrWhiteSpace(_searchQuery))
-            {
-                query = query.Where(t =>
-                    t.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    t.Artist.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    t.Album.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase));
-            }
-
-            query = _selectedSortIndex switch
-            {
-                0 => query.OrderBy(t => t.Title),
-                1 => query.OrderByDescending(t => t.Title),
-                2 => query.OrderBy(t => t.Artist).ThenBy(t => t.Album).ThenBy(t => t.TrackNumber),
-                3 => query.OrderByDescending(t => t.Year),
-                4 => query.OrderByDescending(t => t.Duration),
-                _ => query.OrderBy(t => t.Title)
-            };
-
-            var list = query.ToList();
+            var tracks = await _dbService.GetAllTracksAsync(force);
 
             RunOnUIThread(() =>
             {
-                FilteredTracks.Clear();
-                foreach (var track in list)
-                {
-                    FilteredTracks.Add(track);
-                }
-                OnPropertyChanged(nameof(FilteredTracks));
-                OnPropertyChanged(nameof(TotalTracksCount));
-                OnPropertyChanged(nameof(TotalTracksCountFormatted));
+                AllTracks.ReplaceAll(tracks);
+                FilterAndSortTracks();
+            });
+
+            HarmonicAnalysisHelper.EnqueueTracksForAnalysis(tracks, _dbService, updatedTrack =>
+            {
+                RunOnUIThread(() => UpdateTrackInRealTime(updatedTrack));
             });
         }
 
-        public int TotalTracksCount => FilteredTracks.Count;
-        public string TotalTracksCountFormatted => $"{FilteredTracks.Count} canciones";
+        public void FilterAndSortTracks()
+        {
+            IEnumerable<Track> query = AllTracks;
+
+            if (!string.IsNullOrWhiteSpace(SearchQuery))
+            {
+                string q = SearchQuery.Trim();
+                query = query.Where(t =>
+                    t.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    t.Artist.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    t.AlbumArtist.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    t.Album.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    t.Genre.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    t.CamelotKeyFormatted.Contains(q, StringComparison.OrdinalIgnoreCase));
+            }
+
+            List<Track> sorted = SelectedSortIndex switch
+            {
+                0 => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase).ToList(),
+                1 => query.OrderByDescending(t => t.Title, StringComparer.OrdinalIgnoreCase).ToList(),
+                2 => query.OrderBy(t => t.Artist, StringComparer.OrdinalIgnoreCase)
+                          .ThenBy(t => t.Album, StringComparer.OrdinalIgnoreCase)
+                          .ThenBy(t => int.TryParse(t.Disc, out int dn) ? dn : 999)
+                          .ThenBy(t => t.Disc ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                          .ThenBy(t => t.TrackNumber).ToList(),
+                3 => query.OrderByDescending(t => t.Year).ThenBy(t => t.Title, StringComparer.OrdinalIgnoreCase).ToList(),
+                4 => query.OrderByDescending(t => t.Duration).ToList(),
+                5 => query.OrderBy(t => t.Bpm <= 0 ? 9999.0 : t.Bpm).ThenBy(t => t.CamelotKeyFormatted).ToList(),
+                6 => HarmonicAnalysisHelper.SortTracksHarmonically(query),
+                _ => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase).ToList()
+            };
+
+            FilteredTracks.Clear();
+            foreach (var item in sorted)
+            {
+                FilteredTracks.Add(item);
+            }
+            OnPropertyChanged(nameof(TotalSongsCountFormatted));
+        }
 
         public void UpdateTrackInRealTime(Track updatedTrack)
         {
             if (updatedTrack == null) return;
-            var matchCache = _allTracksCache.FirstOrDefault(t => t.Id == updatedTrack.Id || (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(updatedTrack.FilePath, StringComparison.OrdinalIgnoreCase)));
-            if (matchCache != null)
+            for (int i = 0; i < AllTracks.Count; i++)
             {
-                matchCache.Title = updatedTrack.Title;
-                matchCache.Artist = updatedTrack.Artist;
-                matchCache.Album = updatedTrack.Album;
-                matchCache.Genre = updatedTrack.Genre;
-                matchCache.Year = updatedTrack.Year;
-                matchCache.TrackNumber = updatedTrack.TrackNumber;
-                if (!string.IsNullOrEmpty(updatedTrack.CoverImagePath))
+                var existing = AllTracks[i];
+                if (existing.Id == updatedTrack.Id || (!string.IsNullOrEmpty(existing.FilePath) && existing.FilePath.Equals(updatedTrack.FilePath, StringComparison.OrdinalIgnoreCase)))
                 {
-                    matchCache.CoverImagePath = updatedTrack.CoverImagePath;
+                    existing.Title = updatedTrack.Title;
+                    existing.Artist = updatedTrack.Artist;
+                    existing.AlbumArtist = updatedTrack.AlbumArtist;
+                    existing.Album = updatedTrack.Album;
+                    existing.Genre = updatedTrack.Genre;
+                    existing.Year = updatedTrack.Year;
+                    existing.TrackNumber = updatedTrack.TrackNumber;
+                    existing.Disc = updatedTrack.Disc;
+                    existing.ReleaseType = updatedTrack.RawReleaseType;
+                    existing.Bpm = updatedTrack.Bpm;
+                    existing.CamelotKey = updatedTrack.CamelotKey;
+                    existing.HasUnembeddedMetadata = updatedTrack.HasUnembeddedMetadata;
+                    if (!string.IsNullOrEmpty(updatedTrack.CoverImagePath))
+                    {
+                        existing.CoverImagePath = updatedTrack.CoverImagePath;
+                    }
+                    break;
                 }
             }
-
-            var matchFiltered = FilteredTracks.FirstOrDefault(t => t.Id == updatedTrack.Id || (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(updatedTrack.FilePath, StringComparison.OrdinalIgnoreCase)));
-            if (matchFiltered != null)
-            {
-                matchFiltered.Title = updatedTrack.Title;
-                matchFiltered.Artist = updatedTrack.Artist;
-                matchFiltered.Album = updatedTrack.Album;
-                matchFiltered.Genre = updatedTrack.Genre;
-                matchFiltered.Year = updatedTrack.Year;
-                matchFiltered.TrackNumber = updatedTrack.TrackNumber;
-                if (!string.IsNullOrEmpty(updatedTrack.CoverImagePath))
-                {
-                    matchFiltered.CoverImagePath = updatedTrack.CoverImagePath;
-                }
-            }
-
             OnPropertyChanged(nameof(FilteredTracks));
-        }
-
-        private void ShuffleAll()
-        {
-            if (!_allTracksCache.Any()) return;
-            var rng = new Random();
-            var shuffled = _allTracksCache.OrderBy(_ => rng.Next()).ToList();
-            if (shuffled.Any())
-            {
-                _ = MainViewModel.Instance?.PlayTrackAsync(shuffled[0], shuffled);
-            }
         }
     }
 }

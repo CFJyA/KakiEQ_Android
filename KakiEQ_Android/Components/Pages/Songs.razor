@@ -3,195 +3,127 @@
 @implements IDisposable
 
 <div class="p-3">
-    <!-- Header & Controls -->
-    <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-        <div style="display: flex; align-items: center; justify-content: space-between;">
-            <div>
-                <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Canciones</h2>
-                <div style="font-size: 11px; color: var(--app-accent); font-weight: 600; margin-top: 2px;">
-                    @VM.LibraryVM.TotalTracksCountFormatted
-                </div>
-            </div>
-
-            <button class="kaki-btn-primary" @onclick="ShuffleAll">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
-                <span>Aleatorio</span>
-            </button>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+        <div>
+            <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Todas las Canciones</h2>
+            <div style="font-size: 12px; color: var(--app-text-subtle);">@VM.LibraryVM.TotalSongsCountFormatted</div>
         </div>
-
-        <!-- Search Bar -->
-        <div style="position: relative;">
-            <input class="kaki-input" type="text" placeholder="Buscar canciones o artistas..."
-                   value="@VM.LibraryVM.SearchQuery"
-                   @oninput="OnSearchInput" />
-            @if (!string.IsNullOrEmpty(VM.LibraryVM.SearchQuery))
+        <div style="display: flex; gap: 8px; align-items: center;">
+            <select class="kaki-input" style="width: auto; min-width: 170px; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 16px;"
+                    value="@VM.LibraryVM.SelectedSortIndex"
+                    @onchange="OnSortSelectChanged">
+                @for (int i = 0; i < LibraryViewModel.SortModeLabels.Length; i++)
+                {
+                    <option value="@i">@LibraryViewModel.SortModeLabels[i]</option>
+                }
+            </select>
+            @if (VM.LibraryVM.FilteredTracks.Any())
             {
-                <button class="kaki-icon-btn" style="position: absolute; right: 4px; top: 4px;" @onclick="ClearSearch">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                <button class="kaki-btn-primary" style="padding: 8px 14px; font-size: 12px;"
+                        @onclick="() => VM.PlayTrackAsync(VM.LibraryVM.FilteredTracks.First(), VM.LibraryVM.FilteredTracks.ToList())">
+                    Reproducir
                 </button>
             }
         </div>
-
-        <!-- Sort Selector Chips -->
-        <div class="kaki-carousel" style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch;">
-            <button class="kaki-btn-chip @(VM.LibraryVM.SelectedSortIndex == 0 ? "active" : "")" @onclick="() => SetSort(0)">
-                Título (A-Z)
-            </button>
-            <button class="kaki-btn-chip @(VM.LibraryVM.SelectedSortIndex == 1 ? "active" : "")" @onclick="() => SetSort(1)">
-                Título (Z-A)
-            </button>
-            <button class="kaki-btn-chip @(VM.LibraryVM.SelectedSortIndex == 2 ? "active" : "")" @onclick="() => SetSort(2)">
-                Artista / Álbum
-            </button>
-            <button class="kaki-btn-chip @(VM.LibraryVM.SelectedSortIndex == 3 ? "active" : "")" @onclick="() => SetSort(3)">
-                Año (Reciente)
-            </button>
-            <button class="kaki-btn-chip @(VM.LibraryVM.SelectedSortIndex == 4 ? "active" : "")" @onclick="() => SetSort(4)">
-                Duración
-            </button>
-        </div>
     </div>
 
-    <!-- Song List -->
-    @if (VM.LibraryVM.FilteredTracks.Count == 0)
-    {
-        <div style="text-align: center; padding: 48px 16px; color: var(--app-text-muted);">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-            <div style="font-size: 16px; font-weight: 700; margin-top: 12px; color: var(--app-text-secondary);">No se encontraron canciones</div>
-            <div style="font-size: 12px; margin-top: 4px;">Ve a Ajustes para escanear tu carpeta de música.</div>
-        </div>
-    }
-    else
-    {
-        <div class="kaki-song-list" style="padding: 0;">
-            @{
-                var displayed = VM.LibraryVM.FilteredTracks.Take(_displayLimit);
-            }
-            @foreach (var track in displayed)
-            {
-                <div @key="track.FilePath" class="kaki-song-row @(VM.CurrentTrack?.FilePath == track.FilePath ? "active" : "")"
-                     @onclick="() => PlayTrackAsync(track)">
-                    <div class="kaki-song-thumb">
-                        @{ var songThumbSrc = CoverImageHelper.GetImageSrc(track.CoverImagePath); }
-                        @if (songThumbSrc != null)
-                        {
-                            <img src="@songThumbSrc" alt="@track.Title" />
-                        }
-                        else
-                        {
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-                        }
-                    </div>
+    <div class="kaki-search-box" style="margin-bottom: 14px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--app-text-muted)"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <input type="text" placeholder="Buscar canción, artista, álbum o clave Camelot..."
+               value="@VM.LibraryVM.SearchQuery"
+               @oninput="OnSearchInput" />
+        @if (!string.IsNullOrEmpty(VM.LibraryVM.SearchQuery))
+        {
+            <button class="kaki-icon-btn" @onclick="() => VM.LibraryVM.SearchQuery = string.Empty">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        }
+    </div>
 
-                    <div class="kaki-song-meta">
-                        <div class="kaki-song-title" style="color: @(VM.CurrentTrack?.FilePath == track.FilePath ? "var(--app-accent)" : "var(--app-text-primary)");">
-                            @track.Title
-                        </div>
-                        <div class="kaki-song-artist-album">
-                            @track.Artist • @track.Album
-                        </div>
-                    </div>
-
-                    <div class="kaki-song-duration">
-                        @track.DurationFormatted
-                    </div>
-
-                    <!-- 3 Dots Options Button -->
-                    <button class="kaki-icon-btn" style="width: 32px; height: 32px;"
-                            @onclick:stopPropagation="true"
-                            @onclick="() => OpenTrackMenu(track)">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--app-text-subtle)"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
-                    </button>
+    <div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px;">
+        @foreach (var track in VM.LibraryVM.FilteredTracks)
+        {
+            bool isPlayingThis = VM.CurrentTrack != null && (VM.CurrentTrack.Id == track.Id || VM.CurrentTrack.FilePath == track.FilePath);
+            <div class="kaki-track-row @(isPlayingThis ? "playing" : "")"
+                 @onclick="() => PlayTrack(track)">
+                <div class="kaki-track-thumb">
+                    @if (!string.IsNullOrEmpty(track.CoverThumbUrl))
+                    {
+                        <img src="@track.CoverThumbUrl" alt="@track.Title" loading="lazy" decoding="async" />
+                    }
+                    else
+                    {
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                    }
                 </div>
-            }
 
-            @if (VM.LibraryVM.FilteredTracks.Count > _displayLimit)
-            {
-                <div style="text-align: center; padding: 16px 0 8px 0;">
-                    <button class="kaki-btn-chip" style="padding: 8px 20px; font-weight: 600;" @onclick="LoadMoreTracks">
-                        <span>Cargar más canciones (@(VM.LibraryVM.FilteredTracks.Count - _displayLimit) restantes)</span>
-                    </button>
+                <div class="kaki-track-info">
+                    <div class="kaki-track-title">@track.Title</div>
+                    <div class="kaki-track-sub">@track.Artist • @track.Album</div>
                 </div>
-            }
-        </div>
-    }
+
+                @if (track.HasCamelot)
+                {
+                    <span class="camelot-pill" style="background: @track.CamelotBgColor; color: @track.CamelotFgColor;">@track.CamelotKeyFormatted</span>
+                }
+                @if (track.HasBpm)
+                {
+                    <span class="bpm-tag">@track.BpmFormatted</span>
+                }
+
+                <div class="kaki-track-duration">@track.DurationFormatted</div>
+
+                <button class="kaki-icon-btn" @onclick:stopPropagation="true" @onclick="() => OpenMenu(track)" title="Opciones">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                </button>
+            </div>
+        }
+    </div>
 </div>
 
 @code {
-    private int _displayLimit = 80;
-
     protected override void OnInitialized()
     {
+        VM.LibraryVM.PropertyChanged += OnLibPropertyChanged;
+        VM.PropertyChanged += OnMainPropertyChanged;
         VM.DataRefreshed += OnDataRefreshed;
-        VM.PropertyChanged += OnVmPropertyChanged;
-        VM.LibraryVM.PropertyChanged += OnLibraryVmPropertyChanged;
-        if (VM.LibraryVM.FilteredTracks.Count == 0)
-        {
-            VM.LibraryVM.LoadData();
-        }
     }
 
-    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnLibPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    private void OnMainPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e?.PropertyName == nameof(VM.CurrentTrack))
-        {
-            InvokeAsync(StateHasChanged);
-        }
+        if (e.PropertyName == nameof(MainViewModel.CurrentTrack)) InvokeAsync(StateHasChanged);
     }
 
-    private void OnLibraryVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        InvokeAsync(StateHasChanged);
-    }
+    private void OnDataRefreshed(object? sender, EventArgs e)
+        => InvokeAsync(StateHasChanged);
 
     private void OnSearchInput(ChangeEventArgs e)
+        => VM.LibraryVM.SearchQuery = e.Value?.ToString() ?? string.Empty;
+
+    private void OnSortSelectChanged(ChangeEventArgs e)
     {
-        _displayLimit = 80;
-        VM.LibraryVM.SearchQuery = e.Value?.ToString() ?? string.Empty;
+        if (int.TryParse(e.Value?.ToString(), out int idx))
+            VM.LibraryVM.SelectedSortIndex = idx;
     }
 
-    private void ClearSearch()
-    {
-        _displayLimit = 80;
-        VM.LibraryVM.SearchQuery = string.Empty;
-    }
-
-    private void SetSort(int index)
-    {
-        _displayLimit = 80;
-        VM.LibraryVM.SelectedSortIndex = index;
-    }
-
-    private void LoadMoreTracks()
-    {
-        _displayLimit += 80;
-    }
-
-    private async Task PlayTrackAsync(Track track)
+    private async Task PlayTrack(Track track)
     {
         await VM.PlayTrackAsync(track, VM.LibraryVM.FilteredTracks.ToList());
     }
 
-    private void ShuffleAll()
-    {
-        VM.LibraryVM.ShuffleAllCommand.Execute(null);
-    }
-
-    private void OpenTrackMenu(Track track)
+    private void OpenMenu(Track track)
     {
         VM.SelectedMenuTrack = track;
         VM.IsTrackMenuOpen = true;
     }
 
-        private void OnDataRefreshed(object? sender, EventArgs e)
+    public void Dispose()
     {
-        InvokeAsync(StateHasChanged);
-    }
-
-public void Dispose()
-    {
+        VM.LibraryVM.PropertyChanged -= OnLibPropertyChanged;
+        VM.PropertyChanged -= OnMainPropertyChanged;
         VM.DataRefreshed -= OnDataRefreshed;
-        VM.PropertyChanged -= OnVmPropertyChanged;
-        VM.LibraryVM.PropertyChanged -= OnLibraryVmPropertyChanged;
     }
 }

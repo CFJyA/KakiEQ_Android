@@ -12,22 +12,51 @@ namespace KakiEQ_Android.ViewModels
     public class HomeViewModel : ViewModelBase
     {
         private readonly DatabaseService _dbService;
+        private KronatlService? _kronatlService;
 
         public ObservableCollection<Track> HistoryTracks { get; } = new();
         public ObservableCollection<Track> SuggestedTracks { get; } = new();
         public ObservableCollection<Track> FavoriteTracks { get; } = new();
         public ObservableCollection<Track> RecentlyAddedTracks { get; } = new();
 
+        private KronatlSeason? _activeKronatlSeason;
+        public KronatlSeason? ActiveKronatlSeason
+        {
+            get => _activeKronatlSeason;
+            set
+            {
+                if (_activeKronatlSeason != value)
+                {
+                    _activeKronatlSeason = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(HasActiveKronatlSeason));
+                }
+            }
+        }
+
+        public bool HasActiveKronatlSeason => ActiveKronatlSeason != null;
+
         public ICommand RefreshSuggestionsCommand { get; }
         public ICommand PlayRandomCommand { get; }
+        public ICommand OpenActiveKronatlCommand { get; }
 
-        public HomeViewModel(DatabaseService dbService)
+        public HomeViewModel(DatabaseService dbService, KronatlService? kronatlService = null)
         {
             _dbService = dbService;
-            RefreshSuggestionsCommand = new RelayCommand(async () => await LoadSuggestionsAsync());
+            _kronatlService = kronatlService;
+            RefreshSuggestionsCommand = new RelayCommand(async () => await LoadSuggestionsAsync(force: true));
             PlayRandomCommand = new RelayCommand(async () => await PlayRandomAsync());
+            OpenActiveKronatlCommand = new RelayCommand(() =>
+            {
+                if (ActiveKronatlSeason != null)
+                    MainViewModel.Instance?.OpenKronatlCodex(ActiveKronatlSeason);
+                else
+                    MainViewModel.Instance?.NavigateKronatlCommand.Execute(null);
+            });
             LoadData();
         }
+
+        public void SetKronatlService(KronatlService service) => _kronatlService = service;
 
         public void LoadData(bool force = false) => _ = LoadSuggestionsAsync(force);
 
@@ -41,7 +70,6 @@ namespace KakiEQ_Android.ViewModels
             {
                 var rng = new Random();
 
-                // 1. Historial Musical
                 var history = allTracks.Where(t => t.LastPlayed.HasValue)
                                        .OrderByDescending(t => t.LastPlayed)
                                        .Take(10).ToList();
@@ -50,119 +78,119 @@ namespace KakiEQ_Android.ViewModels
                     history = allTracks.Take(10).ToList();
                 }
 
-                // 2. Recomendados para ti
                 var suggestions = allTracks.OrderBy(_ => rng.Next()).Take(20).ToList();
 
-                // 3. Tus Favoritos (Prioritizes Yollotl liked songs)
                 var likedTracks = await _dbService.GetTracksForPlaylistAsync("Yollotl");
-                List<Track> favorites;
-                if (likedTracks.Count > 0)
-                {
-                    favorites = likedTracks.Take(15).ToList();
-                }
-                else
-                {
-                    favorites = allTracks.Where(t => t.PlayCount > 0)
-                                         .OrderByDescending(t => t.PlayCount)
-                                         .Take(10).ToList();
-                    if (favorites.Count == 0)
-                    {
-                        favorites = allTracks.OrderBy(_ => rng.Next()).Take(10).ToList();
-                    }
-                }
+                var favorites = likedTracks.Count > 0
+                    ? likedTracks.OrderByDescending(t => t.PlayCount).Take(10).ToList()
+                    : allTracks.OrderByDescending(t => t.PlayCount).Take(10).ToList();
 
-                // 4. Añadidos recientemente
-                var recents = allTracks.OrderByDescending(t => t.DateAdded).Take(10).ToList();
+                var recent = allTracks.OrderByDescending(t => t.DateAdded)
+                                      .ThenByDescending(t => t.Id)
+                                      .Take(10).ToList();
 
                 RunOnUIThread(() =>
                 {
                     HistoryTracks.Clear();
-                    foreach (var h in history) HistoryTracks.Add(h);
+                    foreach (var t in history) HistoryTracks.Add(t);
 
                     SuggestedTracks.Clear();
-                    foreach (var s in suggestions) SuggestedTracks.Add(s);
+                    foreach (var t in suggestions) SuggestedTracks.Add(t);
 
                     FavoriteTracks.Clear();
-                    foreach (var f in favorites) FavoriteTracks.Add(f);
+                    foreach (var t in favorites) FavoriteTracks.Add(t);
 
                     RecentlyAddedTracks.Clear();
-                    foreach (var r in recents) RecentlyAddedTracks.Add(r);
-
-                    OnPropertyChanged(nameof(HistoryTracks));
-                    OnPropertyChanged(nameof(SuggestedTracks));
-                    OnPropertyChanged(nameof(FavoriteTracks));
-                    OnPropertyChanged(nameof(RecentlyAddedTracks));
+                    foreach (var t in recent) RecentlyAddedTracks.Add(t);
                 });
             }
-        }
 
-        private async Task PlayRandomAsync()
-        {
-            var allTracks = await _dbService.GetAllTracksAsync();
-            if (allTracks.Any())
+            if (_kronatlService != null)
             {
-                var rng = new Random();
-                int idx = rng.Next(allTracks.Count);
-                if (MainViewModel.Instance != null)
-                {
-                    await MainViewModel.Instance.PlayTrackAsync(allTracks[idx], allTracks);
-                }
+                _ = RefreshKronatlBannerAsync(allTracks);
             }
         }
 
-        public void OnTrackPlayedRealtime(Track track)
+        public async Task RefreshKronatlBannerAsync(System.Collections.Generic.List<Track>? tracks = null)
         {
-            if (track == null) return;
+            if (_kronatlService == null) return;
+            try
+            {
+                var lib = tracks ?? await _dbService.GetAllTracksAsync();
+                var active = await _kronatlService.GetActiveNotificationSeasonAsync(lib);
+                RunOnUIThread(() => ActiveKronatlSeason = active);
+            }
+            catch { }
+        }
+
+        public void OnTrackPlayedRealtime(Track playedTrack)
+        {
+            if (playedTrack == null) return;
             RunOnUIThread(() =>
             {
-                var match = HistoryTracks.FirstOrDefault(t => t.Id == track.Id || (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(track.FilePath, StringComparison.OrdinalIgnoreCase)));
-                if (match != null)
+                var existing = HistoryTracks.FirstOrDefault(t =>
+                    (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(playedTrack.FilePath, StringComparison.OrdinalIgnoreCase)) ||
+                    t.Id == playedTrack.Id);
+
+                if (existing != null)
                 {
-                    HistoryTracks.Remove(match);
-                    match.LastPlayed = DateTime.Now;
-                    match.PlayCount++;
-                    HistoryTracks.Insert(0, match);
+                    HistoryTracks.Remove(existing);
                 }
-                else
+
+                HistoryTracks.Insert(0, playedTrack);
+                while (HistoryTracks.Count > 10)
                 {
-                    track.LastPlayed = DateTime.Now;
-                    HistoryTracks.Insert(0, track);
-                    if (HistoryTracks.Count > 10)
-                    {
-                        HistoryTracks.RemoveAt(HistoryTracks.Count - 1);
-                    }
+                    HistoryTracks.RemoveAt(HistoryTracks.Count - 1);
                 }
-                OnPropertyChanged(nameof(HistoryTracks));
             });
         }
 
-        public void NotifyTrackMetadataChanged(Track updatedTrack)
+        public async Task PlayRandomAsync()
         {
-            if (updatedTrack == null) return;
+            var allTracks = await _dbService.GetAllTracksAsync();
+            if (allTracks.Count == 0) return;
+            var rng = new Random();
+            var shuffled = allTracks.OrderBy(_ => rng.Next()).ToList();
+            if (MainViewModel.Instance != null)
+            {
+                MainViewModel.Instance.IsShuffle = true;
+                await MainViewModel.Instance.PlayTrackAsync(shuffled[0], shuffled);
+            }
+        }
+
+        public void NotifyTrackMetadataChanged(Track updated)
+        {
+            if (updated == null) return;
             RunOnUIThread(() =>
             {
-                void UpdateTrackInCollection(ObservableCollection<Track> col)
+                void UpdateIn(ObservableCollection<Track> list)
                 {
-                    var match = col.FirstOrDefault(t => t.Id == updatedTrack.Id || (!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(updatedTrack.FilePath, StringComparison.OrdinalIgnoreCase)));
-                    if (match != null)
+                    for (int i = 0; i < list.Count; i++)
                     {
-                        match.Title = updatedTrack.Title;
-                        match.Artist = updatedTrack.Artist;
-                        match.Album = updatedTrack.Album;
-                        match.Genre = updatedTrack.Genre;
-                        match.Year = updatedTrack.Year;
-                        match.TrackNumber = updatedTrack.TrackNumber;
-                        if (!string.IsNullOrEmpty(updatedTrack.CoverImagePath))
+                        var t = list[i];
+                        if ((!string.IsNullOrEmpty(t.FilePath) && t.FilePath.Equals(updated.FilePath, StringComparison.OrdinalIgnoreCase)) ||
+                            t.Id == updated.Id)
                         {
-                            match.CoverImagePath = updatedTrack.CoverImagePath;
+                            t.Title = updated.Title;
+                            t.Artist = updated.Artist;
+                            t.AlbumArtist = updated.AlbumArtist;
+                            t.Album = updated.Album;
+                            t.Genre = updated.Genre;
+                            t.Year = updated.Year;
+                            t.Disc = updated.Disc;
+                            t.ReleaseType = updated.RawReleaseType;
+                            t.Bpm = updated.Bpm;
+                            t.CamelotKey = updated.CamelotKey;
+                            t.TrackNumber = updated.TrackNumber;
+                            t.CoverImagePath = updated.CoverImagePath;
                         }
                     }
                 }
 
-                UpdateTrackInCollection(HistoryTracks);
-                UpdateTrackInCollection(SuggestedTracks);
-                UpdateTrackInCollection(FavoriteTracks);
-                UpdateTrackInCollection(RecentlyAddedTracks);
+                UpdateIn(HistoryTracks);
+                UpdateIn(SuggestedTracks);
+                UpdateIn(FavoriteTracks);
+                UpdateIn(RecentlyAddedTracks);
             });
         }
     }

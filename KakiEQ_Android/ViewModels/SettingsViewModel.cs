@@ -10,7 +10,7 @@ namespace KakiEQ_Android.ViewModels
     public class SettingsViewModel : ViewModelBase
     {
         private readonly SettingsService _settingsService;
-        private AppSettings _currentSettings;
+        private readonly AppSettings _currentSettings;
 
         public string MusicFolderPath
         {
@@ -86,6 +86,99 @@ namespace KakiEQ_Android.ViewModels
 
         public string CrossfadeDurationFormatted => $"{CrossfadeDurationSeconds} s";
 
+        public bool StemMorphCrossfadeEnabled
+        {
+            get => _currentSettings.StemMorphCrossfadeEnabled;
+            set
+            {
+                if (_currentSettings.StemMorphCrossfadeEnabled != value)
+                {
+                    _currentSettings.StemMorphCrossfadeEnabled = value;
+                    OnPropertyChanged();
+                    SaveSettings();
+                    if (MainViewModel.Instance != null)
+                    {
+                        MainViewModel.Instance.AudioEngine.StemMorphCrossfadeEnabled = value;
+                    }
+                }
+            }
+        }
+
+        public bool VolumeNormalizationEnabled
+        {
+            get => _currentSettings.VolumeNormalizationEnabled;
+            set
+            {
+                if (_currentSettings.VolumeNormalizationEnabled != value)
+                {
+                    _currentSettings.VolumeNormalizationEnabled = value;
+                    OnPropertyChanged();
+                    SaveSettings();
+                    if (MainViewModel.Instance != null)
+                    {
+                        MainViewModel.Instance.AudioEngine.VolumeNormalizationEnabled = value;
+                    }
+                }
+            }
+        }
+
+        public bool HarmonicAutomixEnabled
+        {
+            get => _currentSettings.HarmonicAutomixEnabled;
+            set
+            {
+                if (_currentSettings.HarmonicAutomixEnabled != value)
+                {
+                    _currentSettings.HarmonicAutomixEnabled = value;
+                    OnPropertyChanged();
+                    SaveSettings();
+                    if (MainViewModel.Instance != null)
+                    {
+                        MainViewModel.Instance.IsHarmonicAutomix = value;
+                    }
+                }
+            }
+        }
+
+        public bool SpectrumAnalyzerEnabled
+        {
+            get => _currentSettings.SpectrumAnalyzerEnabled;
+            set
+            {
+                if (_currentSettings.SpectrumAnalyzerEnabled != value)
+                {
+                    _currentSettings.SpectrumAnalyzerEnabled = value;
+                    OnPropertyChanged();
+                    SaveSettings();
+                    if (MainViewModel.Instance != null)
+                    {
+                        MainViewModel.Instance.IsSpectrumAnalyzerEnabled = value;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Salida Directa Hi-Res / Baja Latencia Android (equivalente a Modo Exclusivo WASAPI en escritorio).
+        /// </summary>
+        public bool WasapiExclusiveEnabled
+        {
+            get => _currentSettings.WasapiExclusiveEnabled;
+            set
+            {
+                if (_currentSettings.WasapiExclusiveEnabled != value)
+                {
+                    _currentSettings.WasapiExclusiveEnabled = value;
+                    OnPropertyChanged();
+                    SaveSettings();
+                    if (MainViewModel.Instance != null)
+                    {
+                        MainViewModel.Instance.AudioEngine.WasapiExclusiveEnabled = value;
+                    }
+                }
+            }
+        }
+
         public bool ShowAudioTechnicalInfo
         {
             get => _currentSettings.ShowAudioTechnicalInfo;
@@ -109,45 +202,20 @@ namespace KakiEQ_Android.ViewModels
             get => _currentSettings.RunInBackgroundPreference;
             set
             {
-                _currentSettings.RunInBackgroundPreference = value;
-                OnPropertyChanged();
-                SaveSettings();
+                if (_currentSettings.RunInBackgroundPreference != value)
+                {
+                    _currentSettings.RunInBackgroundPreference = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(BackgroundAudioEnabled));
+                    SaveSettings();
+                }
             }
         }
 
         public bool BackgroundAudioEnabled
         {
-            get => RunInBackgroundPreference == "always";
-            set => RunInBackgroundPreference = value ? "always" : "never";
-        }
-
-        public async Task PickFolderAsync()
-        {
-            try
-            {
-                string? picked = await FolderPickerHelper.PickFolderAsync();
-                if (!string.IsNullOrEmpty(picked))
-                {
-                    MusicFolderPath = picked;
-                    if (MainViewModel.Instance != null)
-                    {
-                        await MainViewModel.Instance.ScanLibraryFolderAsync(picked);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[SettingsViewModel] PickFolder error: {ex.Message}");
-            }
-        }
-
-        public async Task ResetToAllMusicAsync()
-        {
-            MusicFolderPath = string.Empty;
-            if (MainViewModel.Instance != null)
-            {
-                await MainViewModel.Instance.ScanLibraryFolderAsync(null);
-            }
+            get => _currentSettings.RunInBackgroundPreference == "Background";
+            set => RunInBackgroundPreference = value ? "Background" : "Exit";
         }
 
         public ICommand RescanCommand { get; }
@@ -162,19 +230,36 @@ namespace KakiEQ_Android.ViewModels
             {
                 if (MainViewModel.Instance != null)
                 {
-                    await MainViewModel.Instance.ScanLibraryFolderAsync(_currentSettings.MusicFolderPath);
+                    await MainViewModel.Instance.ScanLibraryFolderAsync(MusicFolderPath);
+                    MainViewModel.Instance.ShowToast("Biblioteca actualizada correctamente");
                 }
             });
 
-            PickFolderCommand = new RelayCommand(async () =>
-            {
-                await PickFolderAsync();
-            });
+            PickFolderCommand = new RelayCommand(async () => await PickFolderAsync());
         }
 
-        private void SaveSettings()
+        public async Task PickFolderAsync()
         {
-            _settingsService.SaveSettings(_currentSettings);
+            string? selectedFolder = await FolderPickerHelper.PickFolderAsync();
+            if (!string.IsNullOrEmpty(selectedFolder) && Directory.Exists(selectedFolder))
+            {
+                MusicFolderPath = selectedFolder;
+                if (MainViewModel.Instance != null)
+                {
+                    await MainViewModel.Instance.ScanLibraryFolderAsync(selectedFolder);
+                }
+            }
         }
+
+        public async Task ResetToAllMusicAsync()
+        {
+            MusicFolderPath = string.Empty;
+            if (MainViewModel.Instance != null)
+            {
+                await MainViewModel.Instance.ScanLibraryFolderAsync(string.Empty);
+            }
+        }
+
+        private void SaveSettings() => _settingsService.SaveSettings(_currentSettings);
     }
 }

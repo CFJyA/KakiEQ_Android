@@ -3,108 +3,85 @@
 @implements IDisposable
 
 <div class="p-3">
-    <!-- Header -->
-    <div style="margin-bottom: 16px;">
-        <div style="display: flex; align-items: center; justify-content: space-between;">
-            <div>
-                <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Álbumes</h2>
-                <div style="font-size: 11px; color: var(--app-accent); font-weight: 600; margin-top: 2px;">
-                    @VM.AlbumsVM.TotalAlbumsCountFormatted
-                </div>
-            </div>
-        </div>
-
-        <!-- Search Bar -->
-        <div style="margin-top: 12px; position: relative;">
-            <input class="kaki-input" type="text" placeholder="Buscar álbumes o artistas..."
-                   value="@VM.AlbumsVM.SearchQuery"
-                   @oninput="(e) => VM.AlbumsVM.SearchQuery = e.Value?.ToString() ?? string.Empty" />
-            @if (!string.IsNullOrEmpty(VM.AlbumsVM.SearchQuery))
-            {
-                <button class="kaki-icon-btn" style="position: absolute; right: 4px; top: 4px;" @onclick="() => VM.AlbumsVM.SearchQuery = string.Empty">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-                </button>
-            }
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+        <div>
+            <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Álbumes y Lanzamientos</h2>
+            <div style="font-size: 12px; color: var(--app-text-subtle);">@VM.AlbumsVM.TotalAlbumsCountFormatted</div>
         </div>
     </div>
 
-    <!-- Albums Grid -->
-    @if (VM.AlbumsVM.Albums.Count == 0)
-    {
-        <div style="text-align: center; padding: 48px 16px; color: var(--app-text-muted);">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
-            <div style="font-size: 16px; font-weight: 700; margin-top: 12px; color: var(--app-text-secondary);">No se encontraron álbumes</div>
-        </div>
-    }
-    else
-    {
-        <div class="kaki-grid-cards" style="padding: 0;">
-            @{
-                var displayed = VM.AlbumsVM.Albums.Take(_displayLimit);
-            }
-            @foreach (var album in displayed)
-            {
-                <div @key="album.Title + '_' + album.Artist" class="kaki-card" @onclick="() => OpenAlbumDetail(album)">
-                    <div class="kaki-card-cover">
-                        @{ var albumCardSrc = CoverImageHelper.GetImageSrc(album.CoverImagePath); }
-                        @if (albumCardSrc != null)
-                        {
-                            <img src="@albumCardSrc" alt="@album.Title" />
-                        }
-                        else
-                        {
-                            <svg width="42" height="42" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
-                        }
-                    </div>
-                    <div class="kaki-card-body">
-                        <div class="kaki-card-title">@album.Title</div>
-                        <div class="kaki-card-subtitle">@album.Artist</div>
-                    </div>
-                </div>
-            }
-        </div>
+    <!-- Release Type Filter Pills (WinUI Parity) -->
+    <div class="kaki-filter-pills" style="margin-bottom: 12px;">
+        <button class="kaki-pill @(VM.AlbumsVM.IsAllFilter ? "active" : "")"
+                @onclick="() => VM.AlbumsVM.ReleaseFilter = AlbumReleaseFilter.All">Todo</button>
+        <button class="kaki-pill @(VM.AlbumsVM.IsSinglesFilter ? "active" : "")"
+                @onclick="() => VM.AlbumsVM.ReleaseFilter = AlbumReleaseFilter.Singles">Sencillos</button>
+        <button class="kaki-pill @(VM.AlbumsVM.IsEpsFilter ? "active" : "")"
+                @onclick="() => VM.AlbumsVM.ReleaseFilter = AlbumReleaseFilter.EPs">EP</button>
+        <button class="kaki-pill @(VM.AlbumsVM.IsAlbumsFilter ? "active" : "")"
+                @onclick="() => VM.AlbumsVM.ReleaseFilter = AlbumReleaseFilter.Albums">Álbumes</button>
+    </div>
 
-        @if (VM.AlbumsVM.Albums.Count > _displayLimit)
+    <div class="kaki-search-box" style="margin-bottom: 16px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--app-text-muted)"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <input type="text" placeholder="Buscar álbum, artista o tipo (EP / Sencillo)..."
+               value="@VM.AlbumsVM.SearchQuery"
+               @oninput="OnSearchInput" />
+        @if (!string.IsNullOrEmpty(VM.AlbumsVM.SearchQuery))
         {
-            <div style="text-align: center; padding: 16px 0 8px 0;">
-                <button class="kaki-btn-chip" style="padding: 8px 20px; font-weight: 600;" @onclick="() => _displayLimit += 60">
-                    <span>Cargar más álbumes (@(VM.AlbumsVM.Albums.Count - _displayLimit) restantes)</span>
-                </button>
+            <button class="kaki-icon-btn" @onclick="() => VM.AlbumsVM.SearchQuery = string.Empty">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        }
+    </div>
+
+    <div class="kaki-grid" style="padding-bottom: 16px;">
+        @foreach (var album in VM.AlbumsVM.Albums)
+        {
+            <div class="kaki-card" style="padding: 10px;" @onclick="() => VM.OpenAlbumDetail(album)">
+                <div class="kaki-card-img-wrapper">
+                    @if (!string.IsNullOrEmpty(album.CoverCardUrl))
+                    {
+                        <img src="@album.CoverCardUrl" alt="@album.Title" loading="lazy" decoding="async" />
+                    }
+                    else
+                    {
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="var(--app-cover-placeholder-fg)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
+                    }
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px;">
+                    <span class="release-badge">@album.ReleaseType</span>
+                    @if (album.Year > 0)
+                    {
+                        <span style="font-size: 10px; color: var(--app-text-muted); font-weight: 600;">@album.Year</span>
+                    }
+                </div>
+                <div class="kaki-card-title" style="margin-top: 4px;">@album.Title</div>
+                <div class="kaki-card-sub">@album.Artist • @album.TrackCountFormatted</div>
             </div>
         }
-    }
+    </div>
 </div>
 
 @code {
-    private int _displayLimit = 60;
     protected override void OnInitialized()
     {
+        VM.AlbumsVM.PropertyChanged += OnAlbumsPropertyChanged;
         VM.DataRefreshed += OnDataRefreshed;
-        VM.AlbumsVM.PropertyChanged += OnAlbumsVmPropertyChanged;
-        if (VM.AlbumsVM.Albums.Count == 0)
-        {
-            VM.AlbumsVM.LoadData();
-        }
     }
 
-    private void OnAlbumsVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        InvokeAsync(StateHasChanged);
-    }
+    private void OnAlbumsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
 
-    private void OpenAlbumDetail(AlbumItem album)
-    {
-        VM.OpenAlbumDetail(album);
-    }
+    private void OnDataRefreshed(object? sender, EventArgs e)
+        => InvokeAsync(StateHasChanged);
 
-        private void OnDataRefreshed(object? sender, EventArgs e)
-    {
-        InvokeAsync(StateHasChanged);
-    }
+    private void OnSearchInput(ChangeEventArgs e)
+        => VM.AlbumsVM.SearchQuery = e.Value?.ToString() ?? string.Empty;
 
-public void Dispose()
+    public void Dispose()
     {
+        VM.AlbumsVM.PropertyChanged -= OnAlbumsPropertyChanged;
         VM.DataRefreshed -= OnDataRefreshed;
-        VM.AlbumsVM.PropertyChanged -= OnAlbumsVmPropertyChanged;
     }
 }

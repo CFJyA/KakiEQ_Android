@@ -48,6 +48,10 @@ namespace KakiEQ_Android
                 {
                     permissions.Add(Manifest.Permission.ReadMediaAudio);
                 }
+                if (ContextCompat.CheckSelfPermission(this, Manifest.Permission.ReadMediaImages) != Permission.Granted)
+                {
+                    permissions.Add(Manifest.Permission.ReadMediaImages);
+                }
                 if (ContextCompat.CheckSelfPermission(this, Manifest.Permission.PostNotifications) != Permission.Granted)
                 {
                     permissions.Add(Manifest.Permission.PostNotifications);

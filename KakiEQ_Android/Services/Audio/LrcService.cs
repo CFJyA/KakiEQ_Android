@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -8,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using KakiEQ_Android.Models;
+using Microsoft.Maui.Storage;
 
 namespace KakiEQ_Android.Services.Audio
 {
@@ -17,25 +17,29 @@ namespace KakiEQ_Android.Services.Audio
 
         public static string GetLyricsFolder()
         {
-            string baseFolder = FileSystem.AppDataDirectory;
-            if (string.IsNullOrEmpty(baseFolder))
+            string baseDir = FileSystem.AppDataDirectory;
+            if (string.IsNullOrEmpty(baseDir))
             {
-                baseFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KakiEQ");
+                baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KakiEQ");
             }
-            string folder = Path.Combine(baseFolder, "Lyrics");
+            string folder = Path.Combine(baseDir, "Lyrics");
             Directory.CreateDirectory(folder);
             return folder;
         }
 
         public static string GetTrackLrcCachePath(Track track)
         {
-            string key = $"{track.Artist.Trim().ToLowerInvariant()}_{track.Title.Trim().ToLowerInvariant()}";
-            using var md5 = MD5.Create();
-            byte[] hash = md5.ComputeHash(Encoding.UTF8.GetBytes(key));
+            string artistPart = (track.Artist ?? string.Empty).Trim().ToLowerInvariant();
+            string titlePart = (track.Title ?? string.Empty).Trim().ToLowerInvariant();
+            string key = $"{artistPart}_{titlePart}";
+            byte[] hash = MD5.HashData(Encoding.UTF8.GetBytes(key));
             string hashStr = Convert.ToHexString(hash).ToLowerInvariant();
             return Path.Combine(GetLyricsFolder(), $"{hashStr}.lrc");
         }
 
+        /// <summary>
+        /// Parses an LRC text into an ordered list of LrcLine items.
+        /// </summary>
         public static List<LrcLine> Parse(string? lrcContent)
         {
             var result = new List<LrcLine>();
@@ -50,7 +54,7 @@ namespace KakiEQ_Android.Services.Audio
                 var matches = LrcTimeRegex.Matches(line);
                 if (matches.Count == 0) continue;
 
-                string text = LrcTimeRegex.Replace(line, "").Trim();
+                string text = LrcTimeRegex.Replace(line, string.Empty).Trim();
 
                 foreach (Match m in matches)
                 {
@@ -79,13 +83,16 @@ namespace KakiEQ_Android.Services.Audio
             return result.OrderBy(l => l.Timestamp).ToList();
         }
 
+        /// <summary>
+        /// Formats an ordered list of LrcLines to a standard LRC text.
+        /// </summary>
         public static string Format(IEnumerable<LrcLine> lines, string? title = null, string? artist = null, string? album = null)
         {
             var sb = new StringBuilder();
             if (!string.IsNullOrEmpty(title)) sb.AppendLine($"[ti:{title}]");
             if (!string.IsNullOrEmpty(artist)) sb.AppendLine($"[ar:{artist}]");
             if (!string.IsNullOrEmpty(album)) sb.AppendLine($"[al:{album}]");
-            sb.AppendLine("[by:Kaki EQ Android]");
+            sb.AppendLine("[by:Kaki EQ]");
 
             foreach (var line in lines.OrderBy(l => l.Timestamp))
             {
@@ -95,6 +102,12 @@ namespace KakiEQ_Android.Services.Audio
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Loads the synchronized LRC text for a track, checking:
+        /// 1) Beside the audio file (.lrc)
+        /// 2) Embedded in file tags (tfile.Tag.Lyrics)
+        /// 3) Local Kaki EQ Lyrics cache
+        /// </summary>
         public static async Task<string?> LoadRawLrcForTrackAsync(Track track)
         {
             if (track == null) return null;
@@ -109,7 +122,9 @@ namespace KakiEQ_Android.Services.Audio
                         string extLrc = Path.ChangeExtension(track.FilePath, ".lrc");
                         if (File.Exists(extLrc))
                         {
-                            return File.ReadAllText(extLrc);
+                            string extText = File.ReadAllText(extLrc);
+                            if (!string.IsNullOrWhiteSpace(extText))
+                                return extText;
                         }
                     }
                 }
@@ -135,7 +150,9 @@ namespace KakiEQ_Android.Services.Audio
                     string cachePath = GetTrackLrcCachePath(track);
                     if (File.Exists(cachePath))
                     {
-                        return File.ReadAllText(cachePath);
+                        string cachedText = File.ReadAllText(cachePath);
+                        if (!string.IsNullOrWhiteSpace(cachedText))
+                            return cachedText;
                     }
                 }
                 catch { }
@@ -144,7 +161,11 @@ namespace KakiEQ_Android.Services.Audio
             });
         }
 
-        public static async Task<bool> SaveLrcForTrackAsync(Track track, string lrcContent)
+        /// <summary>
+        /// Saves the LRC text to storage targets (cache, external .lrc, and optional embedded tag).
+        /// Strips stray ID3 tags on FLAC so Android/VLC/TagLib readers see clean Vorbis LYRICS.
+        /// </summary>
+        public static async Task<bool> SaveLrcForTrackAsync(Track track, string lrcContent, bool embedIntoFile = true)
         {
             if (track == null || string.IsNullOrWhiteSpace(lrcContent)) return false;
 
@@ -152,7 +173,6 @@ namespace KakiEQ_Android.Services.Audio
             {
                 bool savedSomewhere = false;
 
-                // 1. Local Cache (guaranteed)
                 try
                 {
                     string cachePath = GetTrackLrcCachePath(track);
@@ -164,7 +184,6 @@ namespace KakiEQ_Android.Services.Audio
                     System.Diagnostics.Debug.WriteLine($"Error caching LRC: {ex.Message}");
                 }
 
-                // 2. Save .lrc next to audio file
                 try
                 {
                     if (!string.IsNullOrEmpty(track.FilePath) && File.Exists(track.FilePath))
@@ -179,26 +198,103 @@ namespace KakiEQ_Android.Services.Audio
                     System.Diagnostics.Debug.WriteLine($"Could not write .lrc beside audio file: {ex.Message}");
                 }
 
-                // 3. Embed inside audio file tags
-                try
+                if (embedIntoFile)
                 {
-                    if (!string.IsNullOrEmpty(track.FilePath) && File.Exists(track.FilePath))
+                    try
                     {
-                        using var tfile = TagLib.File.Create(track.FilePath);
-                        tfile.Tag.Lyrics = lrcContent;
-                        tfile.Save();
-                        savedSomewhere = true;
+                        if (!string.IsNullOrEmpty(track.FilePath) && File.Exists(track.FilePath))
+                        {
+                            using var tfile = TagLib.File.Create(track.FilePath);
+                            bool isFlac = track.FilePath.EndsWith(".flac", StringComparison.OrdinalIgnoreCase) || tfile is TagLib.Flac.File;
+                            if (isFlac)
+                            {
+                                tfile.RemoveTags(TagLib.TagTypes.Id3v1 | TagLib.TagTypes.Id3v2);
+                            }
+                            tfile.Tag.Lyrics = lrcContent;
+                            if (isFlac)
+                            {
+                                tfile.RemoveTags(TagLib.TagTypes.Id3v1 | TagLib.TagTypes.Id3v2);
+                            }
+                            tfile.Save();
+                            savedSomewhere = true;
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Could not embed lyrics tag: {ex.Message}");
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Could not embed lyrics tag: {ex.Message}");
+                    }
                 }
 
                 return savedSomewhere;
             });
         }
 
+        /// <summary>
+        /// Deletes external .lrc, cached .lrc, and embedded lyrics tags when lyrics are intentionally cleared.
+        /// </summary>
+        public static Task DeleteLrcForTrackAsync(Track track, bool clearEmbeddedTag = true)
+        {
+            if (track == null) return Task.CompletedTask;
+            return Task.Run(() =>
+            {
+                try
+                {
+                    string cachePath = GetTrackLrcCachePath(track);
+                    if (File.Exists(cachePath)) File.Delete(cachePath);
+                }
+                catch { }
+
+                try
+                {
+                    if (!string.IsNullOrEmpty(track.FilePath))
+                    {
+                        string extLrc = Path.ChangeExtension(track.FilePath, ".lrc");
+                        if (File.Exists(extLrc)) File.Delete(extLrc);
+                    }
+                }
+                catch { }
+
+                if (clearEmbeddedTag)
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(track.FilePath) && File.Exists(track.FilePath))
+                        {
+                            using var tfile = TagLib.File.Create(track.FilePath);
+                            bool hasEmbedded = !string.IsNullOrWhiteSpace(tfile.Tag.Lyrics);
+                            if (tfile.GetTag(TagLib.TagTypes.Xiph, false) is TagLib.Ogg.XiphComment xiph)
+                            {
+                                if (!string.IsNullOrEmpty(xiph.GetFirstField("LYRICS")) || !string.IsNullOrEmpty(xiph.GetFirstField("UNSYNCEDLYRICS")))
+                                {
+                                    xiph.RemoveField("LYRICS");
+                                    xiph.RemoveField("UNSYNCEDLYRICS");
+                                    hasEmbedded = true;
+                                }
+                            }
+                            if (tfile.GetTag(TagLib.TagTypes.Id3v2, false) is TagLib.Id3v2.Tag id3v2)
+                            {
+                                var lyricFrames = id3v2.GetFrames("USLT").Concat(id3v2.GetFrames("SYLT")).ToList();
+                                if (lyricFrames.Count > 0)
+                                {
+                                    foreach (var f in lyricFrames) id3v2.RemoveFrame(f);
+                                    hasEmbedded = true;
+                                }
+                            }
+                            if (hasEmbedded)
+                            {
+                                tfile.Tag.Lyrics = null;
+                                tfile.Save();
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            });
+        }
+
+        /// <summary>
+        /// Finds the active line index given the current playback position.
+        /// </summary>
         public static int FindActiveIndex(List<LrcLine> lines, TimeSpan position)
         {
             if (lines == null || lines.Count == 0) return -1;

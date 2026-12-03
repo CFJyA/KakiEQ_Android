@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using KakiEQ_Android.Helpers;
 using KakiEQ_Android.Models;
 using KakiEQ_Android.Services.Data;
+using Microsoft.Maui.Media;
+using Microsoft.Maui.Storage;
 
 namespace KakiEQ_Android.ViewModels
 {
@@ -26,10 +30,17 @@ namespace KakiEQ_Android.ViewModels
         public string? BannerImagePath
         {
             get => _bannerImagePath;
-            set { _bannerImagePath = value; OnPropertyChanged(); OnPropertyChanged(nameof(CoverImagePath)); }
+            set
+            {
+                _bannerImagePath = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(CoverImagePath));
+                OnPropertyChanged(nameof(BannerCardUrl));
+            }
         }
 
         public string? CoverImagePath => BannerImagePath;
+        public string BannerCardUrl => CoverImageHelper.GetImageUrl(BannerImagePath, CoverImageSize.Hero);
 
         public int TotalAlbums => Albums.Count;
         public string TotalAlbumsText => $"ÁLBUMES ({Albums.Count})";
@@ -44,6 +55,7 @@ namespace KakiEQ_Android.ViewModels
 
         public ObservableCollection<AlbumItem> Albums { get; } = new();
         public ObservableCollection<Track> SelectedAlbumTracks { get; } = new();
+        public ObservableCollection<Track> SelectedAlbumDisplayTracks { get; } = new();
         public ObservableCollection<Track> Tracks { get; } = new();
 
         private AlbumItem? _selectedAlbum;
@@ -52,13 +64,16 @@ namespace KakiEQ_Android.ViewModels
             get => _selectedAlbum;
             set
             {
-                _selectedAlbum = value;
-                OnPropertyChanged();
-                LoadAlbumTracks(value?.Title);
+                if (_selectedAlbum != value)
+                {
+                    if (_selectedAlbum != null) _selectedAlbum.IsSelected = false;
+                    _selectedAlbum = value;
+                    if (_selectedAlbum != null) _selectedAlbum.IsSelected = true;
+                    OnPropertyChanged();
+                    LoadAlbumTracks(value);
+                }
             }
         }
-
-        private ObservableCollection<Track>? _allArtistTracks;
 
         public ICommand GoBackCommand { get; }
         public ICommand PlayAlbumCommand { get; }
@@ -98,80 +113,97 @@ namespace KakiEQ_Android.ViewModels
             var tracks = await _dbService.GetAllTracksAsync();
             var artistTracks = tracks.Where(t => ArtistHelper.TrackHasArtist(t, ArtistName)).ToList();
 
-            var uniqueAlbums = artistTracks.GroupBy(t => t.Album).Select(g => new AlbumItem
-            {
-                Title = g.Key,
-                Artist = ArtistName,
-                CoverImagePath = g.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath
-            }).OrderBy(a => a.Title).ToList();
+            var builtAllAlbums = await Task.Run(() => AlbumHelper.BuildAlbumItems(tracks));
+            var artistAlbums = builtAllAlbums
+                .Where(a => AlbumHelper.AlbumBelongsToArtist(a, ArtistName))
+                .ToList();
 
-            string genreStr = artistTracks.FirstOrDefault()?.Genre ?? "Unknown Genre";
             string? customPhoto = _dbService.GetArtistPhotoPath(ArtistName);
-            string? banner = customPhoto ?? artistTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
+            string? cover = !string.IsNullOrEmpty(customPhoto)
+                ? customPhoto
+                : artistTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath;
 
-            TimeSpan totalSpan = TimeSpan.FromSeconds(artistTracks.Sum(t => t.Duration.TotalSeconds));
-            string lengthStr = $"{(int)totalSpan.TotalMinutes}m {totalSpan.Seconds}s";
+            var topGenre = artistTracks
+                .Where(t => !string.IsNullOrEmpty(t.Genre) && t.Genre != "Unknown Genre")
+                .GroupBy(t => t.Genre)
+                .OrderByDescending(g => g.Count())
+                .FirstOrDefault()?.Key ?? "Música";
 
             RunOnUIThread(() =>
             {
+                BannerImagePath = cover;
+                Genre = topGenre;
+
                 Tracks.Clear();
-                foreach (var t in artistTracks)
-                {
-                    Tracks.Add(t);
-                }
-                _allArtistTracks = Tracks;
-                Genre = genreStr;
-                BannerImagePath = banner;
-                TotalLength = lengthStr;
+                foreach (var t in artistTracks) Tracks.Add(t);
 
                 Albums.Clear();
-                foreach (var album in uniqueAlbums)
-                {
-                    Albums.Add(album);
-                }
+                foreach (var alb in artistAlbums) Albums.Add(alb);
 
-                OnPropertyChanged(nameof(Tracks));
-                OnPropertyChanged(nameof(Albums));
+                SelectedAlbum = Albums.FirstOrDefault();
+
+                var totalSec = artistTracks.Sum(t => t.Duration.TotalSeconds);
+                var ts = TimeSpan.FromSeconds(totalSec);
+                TotalLength = ts.TotalHours >= 1
+                    ? $"{(int)ts.TotalHours} h {ts.Minutes} m"
+                    : $"{ts.Minutes} m {ts.Seconds} s";
+
                 OnPropertyChanged(nameof(TotalAlbums));
                 OnPropertyChanged(nameof(TotalAlbumsText));
                 OnPropertyChanged(nameof(TotalSongs));
-
-                if (Albums.Any())
-                {
-                    SelectedAlbum = Albums.First();
-                }
             });
         }
 
-        private void LoadAlbumTracks(string? albumTitle)
+        private void LoadAlbumTracks(AlbumItem? album)
         {
-            RunOnUIThread(() =>
-            {
-                SelectedAlbumTracks.Clear();
-                if (string.IsNullOrEmpty(albumTitle) || Tracks.Count == 0) return;
+            SelectedAlbumTracks.Clear();
+            SelectedAlbumDisplayTracks.Clear();
+            if (album == null) return;
 
-                var tracks = Tracks.Where(t => t.Album == albumTitle).OrderBy(t => t.TrackNumber).ToList();
-                foreach (var t in tracks)
-                {
-                    SelectedAlbumTracks.Add(t);
-                }
-                OnPropertyChanged(nameof(SelectedAlbumTracks));
-            });
+            var (flatOrdered, displayRows) = DiscMetadataHelper.BuildAlbumTrackLists(album.Tracks);
+            foreach (var t in flatOrdered) SelectedAlbumTracks.Add(t);
+            foreach (var r in displayRows) SelectedAlbumDisplayTracks.Add(r);
         }
 
         public async Task SetCustomArtistPhotoAsync(string imagePath)
         {
             if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath)) return;
+            try
+            {
+                string savedPath = await Task.Run(() => _dbService.SaveArtistPhoto(ArtistName, imagePath));
+                CoverImageHelper.Invalidate(savedPath);
+                BannerImagePath = savedPath;
+                MainViewModel.Instance?.NotifyArtistPhotoChanged(ArtistName, savedPath);
+                MainViewModel.Instance?.ShowToast($"Foto de perfil de \"{ArtistName}\" actualizada");
+            }
+            catch { }
+        }
 
-            string savedPath = _dbService.SaveArtistPhoto(ArtistName, imagePath);
-            BannerImagePath = savedPath;
+        public async Task PickAndSaveArtistPhotoAsync()
+        {
+            try
+            {
+                var photo = await FilePicker.Default.PickAsync(new PickOptions
+                {
+                    PickerTitle = $"Elegir foto para {ArtistName}",
+                    FileTypes = FilePickerFileType.Images
+                });
 
-            CoverImageHelper.Invalidate(savedPath);
+                if (photo == null) return;
 
-            MainViewModel.Instance?.ArtistsVM.NotifyArtistPhotoChanged(ArtistName, savedPath);
-            OnPropertyChanged(nameof(BannerImagePath));
-            OnPropertyChanged(nameof(CoverImagePath));
-            await Task.CompletedTask;
+                string ext = Path.GetExtension(photo.FileName);
+                if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+                string tmp = Path.Combine(FileSystem.CacheDirectory, $"artist_pick_{Guid.NewGuid():N}{ext}");
+                await using (var src = await photo.OpenReadAsync())
+                await using (var dst = File.Create(tmp))
+                {
+                    await src.CopyToAsync(dst);
+                }
+
+                await SetCustomArtistPhotoAsync(tmp);
+                try { File.Delete(tmp); } catch { }
+            }
+            catch { }
         }
     }
 }

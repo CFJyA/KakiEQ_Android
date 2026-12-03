@@ -1,0 +1,186 @@
+@page "/multioutput"
+@inject MainViewModel VM
+@implements IDisposable
+
+<div class="p-3">
+    <!-- Header Banner -->
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h2 style="font-size: 22px; font-weight: 800; margin: 0;">Salidas de Audio</h2>
+                <span style="background: rgba(3, 218, 198, 0.14); color: @VM.MultiOutputVM.DriverBadgeColor; border: 1px solid @VM.MultiOutputVM.DriverBadgeColor; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 8px;">
+                    @VM.MultiOutputVM.DriverBadgeText
+                </span>
+            </div>
+            <div style="font-size: 12px; color: var(--app-text-subtle); margin-top: 4px;">
+                @VM.MultiOutputVM.ActiveDevicesSummary · @VM.MultiOutputVM.DriverStatusSummary
+            </div>
+        </div>
+
+        <button class="kaki-btn-chip" @onclick="() => VM.MultiOutputVM.RefreshDevicesCommand.Execute(null)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+            <span>Refrescar Rutas</span>
+        </button>
+    </div>
+
+    <!-- Master Volume Control -->
+    <div style="background: var(--app-card-bg); border: 1px solid var(--app-border); border-radius: 16px; padding: 14px; margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span style="font-size: 13px; font-weight: 700;">Volumen Maestro Global</span>
+            <span style="font-size: 13px; font-weight: 800; color: var(--app-accent);">@VM.MultiOutputVM.MasterVolumePercentFormatted</span>
+        </div>
+        <input type="range" min="0" max="100" step="1"
+               value="@VM.MultiOutputVM.MasterVolumePercent"
+               @oninput="OnMasterVolChanged"
+               style="width: 100%;" />
+    </div>
+
+    <!-- Device Cards -->
+    <div style="display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px;">
+        @foreach (var dev in VM.MultiOutputVM.Devices)
+        {
+            <div style="background: var(--app-card-bg); border: 1px solid @(dev.IsPrimary ? "var(--app-accent)" : (dev.IsEnabled ? "rgba(3,218,198,0.4)" : "var(--app-border)")); border-radius: 18px; padding: 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 180px;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span style="font-size: 15px; font-weight: 800; color: var(--app-text-primary);">@dev.Name</span>
+                            @if (dev.IsPrimary)
+                            {
+                                <span class="release-badge" style="font-size: 9px;">RUTA PRINCIPAL</span>
+                            }
+                            <span style="font-size: 10px; font-weight: 700; color: @dev.StatusBadgeColor;">● @dev.StatusBadgeText</span>
+                        </div>
+                        <div style="font-size: 11px; color: var(--app-text-subtle); margin-top: 2px;">
+                            @dev.DeviceTypeDescription · @dev.SampleRatesSummary
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        @if (!dev.IsPrimary)
+                        {
+                            <button class="kaki-btn-chip" style="padding: 5px 10px; font-size: 11px;"
+                                    @onclick="() => VM.MultiOutputVM.SetPrimaryCommand.Execute(dev)">
+                                Fijar Principal
+                            </button>
+                        }
+                        <button class="kaki-btn-chip" style="padding: 5px 10px; font-size: 11px;"
+                                @onclick="() => VM.MultiOutputVM.TestDeviceCommand.Execute(dev)">
+                            Tono 528Hz
+                        </button>
+                        <button class="kaki-btn-chip"
+                                style="background: @(dev.IsEnabled ? "var(--app-accent-container)" : "var(--app-surface-elevated)"); color: @(dev.IsEnabled ? "var(--app-accent-text)" : "var(--app-text-muted)");"
+                                @onclick="() => VM.MultiOutputVM.ToggleDeviceCommand.Execute(dev)">
+                            @(dev.IsEnabled ? "Activo" : "Apagado")
+                        </button>
+                    </div>
+                </div>
+
+                @if (dev.IsEnabled)
+                {
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">
+                        <!-- Volume + Mute -->
+                        <div>
+                            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--app-text-secondary); margin-bottom: 4px;">
+                                <span>Volumen de Salida</span>
+                                <span style="font-weight: 700;">@(dev.IsMuted ? "Silenciado" : dev.VolumePercentFormatted)</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <button class="kaki-icon-btn" style="padding: 4px; color: @(dev.IsMuted ? "var(--app-danger)" : "var(--app-text-secondary)");"
+                                        @onclick="() => VM.MultiOutputVM.MuteDeviceCommand.Execute(dev)">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                                </button>
+                                <input type="range" min="0" max="100" step="1"
+                                       value="@dev.VolumePercentInt"
+                                       @oninput="(e) => OnDeviceVolChanged(dev, e)"
+                                       style="flex: 1;" />
+                            </div>
+                        </div>
+
+                        <!-- Latency Sync (0 - 300ms) -->
+                        <div>
+                            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--app-text-secondary); margin-bottom: 4px;">
+                                <span>Compensación de Latencia</span>
+                                <span style="font-weight: 700; color: var(--app-secondary);">@dev.LatencyFormatted</span>
+                            </div>
+                            <input type="range" min="0" max="300" step="5"
+                                   value="@dev.LatencyCompensationMs"
+                                   @oninput="(e) => OnDeviceLatencyChanged(dev, e)"
+                                   style="width: 100%;" />
+                        </div>
+
+                        <!-- Dedicated EQ Assignment -->
+                        <div>
+                            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--app-text-secondary); margin-bottom: 4px;">
+                                <span>Perfil DSP Dedicado</span>
+                                <span style="font-weight: 700; color: var(--app-accent);">@dev.EqProfileName</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <select class="kaki-input" style="padding: 5px 8px; font-size: 11px;"
+                                        @onchange="(e) => OnDeviceEqPresetSelected(dev, e)">
+                                    <option value="__MASTER__" selected="@(dev.EqProfileName == "Master (Global)")">🌐 Master (Global)</option>
+                                    @foreach (var p in VM.EqVM.Presets)
+                                    {
+                                        <option value="@p.Name" selected="@(dev.EqProfileName == p.Name)">@p.Name</option>
+                                    }
+                                </select>
+                                <button class="kaki-btn-chip" style="padding: 4px 10px; font-size: 11px;"
+                                        @onclick='() => { VM.EqVM.SelectTargetById(dev.Id); VM.NavigateEqualizer(); }'>
+                                    Ajustar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        VM.MultiOutputVM.PropertyChanged += OnMultiVmChanged;
+        _ = VM.MultiOutputService.RefreshDevicesAsync();
+    }
+
+    private void OnMultiVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    private void OnMasterVolChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pct))
+            VM.MultiOutputVM.MasterVolumePercent = pct;
+    }
+
+    private void OnDeviceVolChanged(AudioOutputDevice dev, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pct))
+            VM.MultiOutputVM.UpdateDeviceVolume(dev, pct / 100f);
+    }
+
+    private void OnDeviceLatencyChanged(AudioOutputDevice dev, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int ms))
+            VM.MultiOutputVM.UpdateDeviceLatency(dev, ms);
+    }
+
+    private void OnDeviceEqPresetSelected(AudioOutputDevice dev, ChangeEventArgs e)
+    {
+        string? name = e.Value?.ToString();
+        if (string.IsNullOrEmpty(name)) return;
+        if (name == "__MASTER__")
+        {
+            VM.MultiOutputVM.SetDeviceMasterEq(dev);
+        }
+        else
+        {
+            var preset = VM.EqVM.Presets.FirstOrDefault(p => p.Name == name);
+            if (preset != null) VM.MultiOutputVM.ApplyPresetToDevice(dev, preset);
+        }
+    }
+
+    public void Dispose()
+    {
+        VM.MultiOutputVM.PropertyChanged -= OnMultiVmChanged;
+    }
+}

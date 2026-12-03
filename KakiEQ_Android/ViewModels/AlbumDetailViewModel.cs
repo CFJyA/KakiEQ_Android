@@ -22,12 +22,33 @@ namespace KakiEQ_Android.ViewModels
             set { _artistName = value; OnPropertyChanged(); }
         }
 
+        private string _yearText = string.Empty;
+        public string YearText
+        {
+            get => _yearText;
+            set { _yearText = value; OnPropertyChanged(); }
+        }
+
+        private string _releaseType = ReleaseTypeHelper.TypeAlbum;
+        public string ReleaseType
+        {
+            get => _releaseType;
+            set { _releaseType = value; OnPropertyChanged(); }
+        }
+
         private string? _coverImagePath;
         public string? CoverImagePath
         {
             get => _coverImagePath;
-            set { _coverImagePath = value; OnPropertyChanged(); }
+            set
+            {
+                _coverImagePath = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(CoverCardUrl));
+            }
         }
+
+        public string CoverCardUrl => CoverImageHelper.GetImageUrl(CoverImagePath, CoverImageSize.Hero);
 
         public int TotalSongs => Tracks.Count;
         public string TotalSongsText => $"PISTAS ({Tracks.Count})";
@@ -39,9 +60,11 @@ namespace KakiEQ_Android.ViewModels
             set { _totalLength = value; OnPropertyChanged(); }
         }
 
+        public bool HasMultipleDiscs { get; private set; }
+
         public ObservableCollection<Track> Tracks { get; } = new();
-        public ObservableCollection<AlbumItem> MoreByArtist { get; } = new();
-        public ObservableCollection<AlbumItem> ArtistAlbums => MoreByArtist;
+        public ObservableCollection<Track> DisplayTracks { get; } = new();
+        public ObservableCollection<AlbumItem> OtherArtistAlbums { get; } = new();
 
         public ICommand GoBackCommand { get; }
         public ICommand PlayAllCommand { get; }
@@ -50,10 +73,7 @@ namespace KakiEQ_Android.ViewModels
         {
             _dbService = dbService;
             AlbumTitle = albumTitle;
-            if (!string.IsNullOrEmpty(artistName))
-            {
-                _artistName = artistName;
-            }
+            ArtistName = artistName ?? string.Empty;
 
             GoBackCommand = new RelayCommand(() =>
             {
@@ -73,53 +93,48 @@ namespace KakiEQ_Android.ViewModels
 
         public async Task LoadAlbumDetailsAsync()
         {
-            var allTracks = await _dbService.GetAllTracksAsync();
+            var tracks = await _dbService.GetAllTracksAsync();
+            var builtAlbums = await Task.Run(() => AlbumHelper.BuildAlbumItems(tracks));
+            var targetAlbum = AlbumHelper.FindAlbumItem(builtAlbums, AlbumTitle, ArtistName);
 
-            var albumTracks = allTracks.Where(t => t.Album.Equals(AlbumTitle, StringComparison.OrdinalIgnoreCase) &&
-                                                   (string.IsNullOrEmpty(_artistName) || ArtistHelper.TrackHasArtist(t, _artistName)))
-                                       .OrderBy(t => t.TrackNumber).ToList();
-            if (albumTracks.Count == 0)
-            {
-                albumTracks = allTracks.Where(t => t.Album.Equals(AlbumTitle, StringComparison.OrdinalIgnoreCase))
-                                       .OrderBy(t => t.TrackNumber).ToList();
-            }
-            var firstTrack = albumTracks.FirstOrDefault();
+            var albumTracks = targetAlbum?.Tracks ?? new System.Collections.Generic.List<Track>();
+            var (flatOrdered, displayRows) = DiscMetadataHelper.BuildAlbumTrackLists(albumTracks);
+            bool hasMultiDisc = displayRows.Any(r => r.IsDiscHeader);
 
-            string artist = firstTrack?.Artist ?? string.Empty;
-            string? cover = albumTracks.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath ?? firstTrack?.CoverImagePath;
-
-            TimeSpan totalSpan = TimeSpan.FromSeconds(albumTracks.Sum(t => t.Duration.TotalSeconds));
-            string lengthStr = $"{(int)totalSpan.TotalMinutes}m {totalSpan.Seconds}s";
-
-            var artistTracks = allTracks.Where(t => t.Artist == artist && t.Album != AlbumTitle);
-            var uniqueAlbums = artistTracks.GroupBy(t => t.Album).Select(g => new AlbumItem
-            {
-                Title = g.Key,
-                Artist = artist,
-                CoverImagePath = g.FirstOrDefault(t => !string.IsNullOrEmpty(t.CoverImagePath))?.CoverImagePath
-            }).OrderBy(a => a.Title).ToList();
+            var primaryArtist = targetAlbum?.Artist ?? ArtistName;
+            var otherAlbums = string.IsNullOrWhiteSpace(primaryArtist)
+                ? new System.Collections.Generic.List<AlbumItem>()
+                : builtAlbums.Where(a => !ReferenceEquals(a, targetAlbum) &&
+                                         AlbumHelper.AlbumBelongsToArtist(a, primaryArtist))
+                             .Take(10)
+                             .ToList();
 
             RunOnUIThread(() =>
             {
-                ArtistName = artist;
-                CoverImagePath = cover;
-                TotalLength = lengthStr;
+                ArtistName = targetAlbum?.Artist ?? (string.IsNullOrWhiteSpace(ArtistName) ? "Artista" : ArtistName);
+                YearText = targetAlbum != null && targetAlbum.Year > 0 ? targetAlbum.Year.ToString() : string.Empty;
+                ReleaseType = targetAlbum?.ReleaseType ?? ReleaseTypeHelper.TypeAlbum;
+                CoverImagePath = targetAlbum?.CoverImagePath;
+                HasMultipleDiscs = hasMultiDisc;
 
                 Tracks.Clear();
-                foreach (var t in albumTracks)
-                {
-                    Tracks.Add(t);
-                }
+                foreach (var t in flatOrdered) Tracks.Add(t);
 
-                MoreByArtist.Clear();
-                foreach (var a in uniqueAlbums)
-                {
-                    MoreByArtist.Add(a);
-                }
+                DisplayTracks.Clear();
+                foreach (var r in displayRows) DisplayTracks.Add(r);
 
-                OnPropertyChanged(nameof(Tracks));
+                OtherArtistAlbums.Clear();
+                foreach (var o in otherAlbums) OtherArtistAlbums.Add(o);
+
+                var totalSec = flatOrdered.Sum(t => t.Duration.TotalSeconds);
+                var ts = TimeSpan.FromSeconds(totalSec);
+                TotalLength = ts.TotalHours >= 1
+                    ? $"{(int)ts.TotalHours} h {ts.Minutes} m"
+                    : $"{ts.Minutes} m {ts.Seconds} s";
+
                 OnPropertyChanged(nameof(TotalSongs));
                 OnPropertyChanged(nameof(TotalSongsText));
+                OnPropertyChanged(nameof(HasMultipleDiscs));
             });
         }
     }

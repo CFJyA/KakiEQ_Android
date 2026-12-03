@@ -1,0 +1,84 @@
+@page "/kronatl"
+@inject MainViewModel VM
+@implements IDisposable
+
+<div class="p-3">
+    <!-- Kronatl Banner -->
+    <div style="background: linear-gradient(135deg, #2D163A, #161422); border: 1px solid rgba(255,167,38,0.35); border-radius: 22px; padding: 20px; margin-bottom: 18px;">
+        <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: #FFB74D;">CÓDICE DE TEMPORADA KAKI EQ</div>
+        <h2 class="font-aztec" style="font-size: 28px; color: #FFFFFF; margin: 4px 0;">@VM.KronatlVM.ActiveBannerTitle</h2>
+        <p style="font-size: 12px; color: rgba(255,255,255,0.78); margin: 0;">@VM.KronatlVM.ActiveBannerDescription</p>
+    </div>
+
+    @if (VM.KronatlVM.IsLoading && !VM.KronatlVM.Seasons.Any())
+    {
+        <div style="text-align: center; padding: 48px; color: var(--app-text-muted);">Calculando constelaciones y estadísticas...</div>
+    }
+    else
+    {
+        <div style="display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px;">
+            @foreach (var season in VM.KronatlVM.Seasons)
+            {
+                <div class="kronatl-card"
+                     style="background: linear-gradient(130deg, @season.BackgroundGradientStart, @season.BackgroundGradientEnd); border-color: @season.AccentColor;"
+                     @onclick="() => VM.OpenKronatlCodex(season)">
+                    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                        @if (!string.IsNullOrEmpty(season.EmblemImagePath))
+                        {
+                            <img src="@season.EmblemImagePath" alt="@season.Title" style="width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.5));" />
+                        }
+                        <div style="flex: 1; min-width: 190px;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: @season.SecondaryAccentColor;">@season.SeasonalBadgeText</span>
+                                <span style="font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,0.12); color: #FFFFFF;">@season.StatusBadgeText</span>
+                            </div>
+                            <div class="font-aztec" style="font-size: 22px; color: #FFFFFF; margin: 3px 0;">@season.Title</div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.78);">@season.Subtitle</div>
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.68); margin-top: 6px;">
+                                @season.Stats.TotalListeningFormatted · Top Artista: <b>@season.Stats.TopArtist</b> · Clave @season.Stats.DominantCamelotKey
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;" @onclick:stopPropagation="true">
+                        <button class="kaki-btn-primary"
+                                style="background: @season.OpenCodexBackground; color: @season.OpenCodexForeground; padding: 8px 16px; font-size: 12px;"
+                                @onclick="() => VM.OpenKronatlCodex(season)">
+                            Abrir Historia Interactiva
+                        </button>
+                        @if (season.TopTracks.Any())
+                        {
+                            <button class="kaki-btn-secondary" style="padding: 8px 14px; font-size: 12px; background: rgba(255,255,255,0.08); color: #FFF; border-color: rgba(255,255,255,0.2);"
+                                    @onclick="() => VM.KronatlVM.PlaySeasonTop30Command.Execute(season)">
+                                Reproducir Top 30
+                            </button>
+                        }
+                        @if (season.IsPlaylistSavedInLibrary)
+                        {
+                            <button class="kaki-btn-secondary" style="padding: 8px 14px; font-size: 12px; background: rgba(255,255,255,0.08); color: #FFF; border-color: rgba(255,255,255,0.2);"
+                                    @onclick="() => VM.KronatlVM.ViewPlaylistCommand.Execute(season)">
+                                Ver Playlist
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        VM.KronatlVM.PropertyChanged += OnKronatlChanged;
+        _ = VM.KronatlVM.LoadSeasonsAsync(silent: VM.KronatlVM.Seasons.Any());
+    }
+
+    private void OnKronatlChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        VM.KronatlVM.PropertyChanged -= OnKronatlChanged;
+    }
+}

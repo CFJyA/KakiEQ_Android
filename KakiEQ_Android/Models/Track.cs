@@ -52,6 +52,24 @@ namespace KakiEQ_Android.Models
             }
         }
 
+        private string _albumArtist = string.Empty;
+        public string AlbumArtist
+        {
+            get => _albumArtist;
+            set
+            {
+                if (_albumArtist != value)
+                {
+                    _albumArtist = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(AlbumArtistFormatted));
+                }
+            }
+        }
+
+        [JsonIgnore]
+        public string AlbumArtistFormatted => !string.IsNullOrWhiteSpace(_albumArtist) ? _albumArtist : _artist;
+
         private string _genre = string.Empty;
         public string Genre
         {
@@ -96,6 +114,20 @@ namespace KakiEQ_Android.Models
             }
         }
 
+        private string? _disc;
+        public string? Disc
+        {
+            get => _disc;
+            set
+            {
+                if (_disc != value)
+                {
+                    _disc = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         private int _year;
         public int Year
         {
@@ -110,21 +142,33 @@ namespace KakiEQ_Android.Models
             }
         }
 
-        public DateTime DateAdded { get; set; } = DateTime.Now;
+        public DateTime DateAdded { get; set; }
 
         private string? _coverImagePath;
         public string? CoverImagePath
         {
-            get => _coverImagePath;
+            get => Helpers.ImageHelper.EnsureDisplayableImage(_coverImagePath);
             set
             {
                 if (_coverImagePath != value)
                 {
                     _coverImagePath = value;
                     OnPropertyChanged();
+                    OnPropertyChanged(nameof(CoverThumbUrl));
+                    OnPropertyChanged(nameof(CoverCardUrl));
+                    OnPropertyChanged(nameof(CoverHeroUrl));
                 }
             }
         }
+
+        [JsonIgnore]
+        public string? CoverThumbUrl => Helpers.CoverImageHelper.GetImageUrl(_coverImagePath, Helpers.CoverImageSize.Thumb);
+
+        [JsonIgnore]
+        public string? CoverCardUrl => Helpers.CoverImageHelper.GetImageUrl(_coverImagePath, Helpers.CoverImageSize.Card);
+
+        [JsonIgnore]
+        public string? CoverHeroUrl => Helpers.CoverImageHelper.GetImageUrl(_coverImagePath, Helpers.CoverImageSize.Hero);
 
         private int _playCount = 0;
         public int PlayCount
@@ -211,6 +255,97 @@ namespace KakiEQ_Android.Models
             }
         }
 
+        public long FileSize { get; set; }
+        public long LastWriteTimeUtcTicks { get; set; }
+
+        // --- Harmonic Analysis (BPM & Camelot Key) ---
+        private double _bpm;
+        public double Bpm
+        {
+            get => _bpm;
+            set
+            {
+                double rounded = value > 0 ? Math.Round(value) : 0;
+                if (Math.Abs(_bpm - rounded) > 0.01)
+                {
+                    _bpm = rounded;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(BpmFormatted));
+                    OnPropertyChanged(nameof(HasBpm));
+                }
+            }
+        }
+
+        private string _camelotKey = string.Empty;
+        public string CamelotKey
+        {
+            get => _camelotKey;
+            set
+            {
+                string norm = Helpers.CamelotColorConverter.NormalizeCamelotKey(value);
+                if (_camelotKey != norm)
+                {
+                    _camelotKey = norm;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(CamelotKeyFormatted));
+                    OnPropertyChanged(nameof(HasCamelot));
+                    OnPropertyChanged(nameof(CamelotBgColor));
+                    OnPropertyChanged(nameof(CamelotFgColor));
+                }
+            }
+        }
+
+        private string _releaseType = string.Empty;
+
+        [JsonIgnore]
+        public string ReleaseType
+        {
+            get => string.IsNullOrEmpty(_releaseType) ? Helpers.ReleaseTypeHelper.TypeAlbum : _releaseType;
+            set
+            {
+                string norm = Helpers.ReleaseTypeHelper.NormalizeReleaseType(value);
+                if (_releaseType != norm)
+                {
+                    _releaseType = norm;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(ReleaseTypeFormatted));
+                }
+            }
+        }
+
+        [JsonIgnore]
+        public bool HasExplicitReleaseType => !string.IsNullOrEmpty(_releaseType);
+
+        [JsonPropertyName("ReleaseType")]
+        public string RawReleaseType
+        {
+            get => _releaseType;
+            set => ReleaseType = value;
+        }
+
+        [JsonIgnore]
+        public string ReleaseTypeFormatted => string.IsNullOrEmpty(_releaseType) ? Helpers.ReleaseTypeHelper.TypeAlbum : _releaseType;
+
+        public bool HasUnembeddedMetadata { get; set; }
+
+        [JsonIgnore]
+        public string BpmFormatted => _bpm > 0 ? $"{_bpm:0} BPM" : string.Empty;
+
+        [JsonIgnore]
+        public bool HasBpm => _bpm > 0;
+
+        [JsonIgnore]
+        public string CamelotKeyFormatted => Helpers.CamelotColorConverter.NormalizeCamelotKey(_camelotKey);
+
+        [JsonIgnore]
+        public bool HasCamelot => !string.IsNullOrEmpty(CamelotKeyFormatted);
+
+        [JsonIgnore]
+        public string CamelotBgColor => Helpers.CamelotColorConverter.GetHexColor(_camelotKey);
+
+        [JsonIgnore]
+        public string CamelotFgColor => Helpers.CamelotColorConverter.GetForegroundHex(_camelotKey);
+
         private int _displayIndex;
         [JsonIgnore]
         public int DisplayIndex
@@ -227,6 +362,13 @@ namespace KakiEQ_Android.Models
         [JsonIgnore]
         public string DisplayIndexFormatted => DisplayIndex > 0 ? DisplayIndex.ToString() : (TrackNumber > 0 ? TrackNumber.ToString() : "•");
 
+        [JsonIgnore]
+        public bool IsDiscHeader { get; set; }
+
+        [JsonIgnore]
+        public string DiscHeaderTitle { get; set; } = string.Empty;
+
+        [JsonIgnore]
         public string DurationFormatted => Duration.TotalHours >= 1
             ? Duration.ToString(@"hh\:mm\:ss")
             : Duration.ToString(@"mm\:ss");
